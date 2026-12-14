@@ -12,3 +12,7 @@ Cámara manual con mouse o stick derecho y ajuste de distancia ante obstáculos.
 ## Milestone 03 · Ataque básico y blancos
 
 Ataque de suelo con anticipación, recuperación y dos blancos de práctica en el sandbox. [Controles, checklist y parámetros](Docs/GroundAttackSandbox.md).
+
+## Milestone 04 · Fijación de objetivo
+
+Fijación manual con encuadre de combate, desplazamiento lateral y ataque orientado al blanco. [Checklist de aceptación y parámetros](Docs/TargetLockSandbox.md).

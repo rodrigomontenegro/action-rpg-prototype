@@ -22,6 +22,7 @@ namespace ActionRpg
         private readonly HashSet<PracticeTarget> hitTargets = new HashSet<PracticeTarget>();
         private CharacterController controller;
         private LocomotionInput input;
+        private TargetLock targetLock;
         private Quaternion attackHeading;
         private bool impactPending;
         private double impactAt;
@@ -31,6 +32,7 @@ namespace ActionRpg
         {
             controller = GetComponent<CharacterController>();
             input = GetComponent<LocomotionInput>();
+            targetLock = GetComponent<TargetLock>();
         }
 
         private void OnEnable()
@@ -87,7 +89,10 @@ namespace ActionRpg
 
         private Quaternion GetFacing()
         {
-            return Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+            Vector3? lockDirection = targetLock != null ? targetLock.PlanarDirection : null;
+            return lockDirection.HasValue
+                ? Quaternion.LookRotation(lockDirection.Value, Vector3.up)
+                : Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
         }
 
         private Vector3 GetHitCenter(Quaternion heading)

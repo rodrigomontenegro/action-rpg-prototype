@@ -33,9 +33,10 @@ namespace ActionRpg.Editor
             InputActionAsset actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ActionsPath);
             InputActionMap playerActions = actions != null ? actions.FindActionMap("Player") : null;
             if (playerActions?.FindAction("Move") == null || playerActions.FindAction("Jump") == null ||
-                playerActions.FindAction("Look") == null || playerActions.FindAction("Attack") == null)
+                playerActions.FindAction("Look") == null || playerActions.FindAction("Attack") == null ||
+                playerActions.FindAction("LockOn") == null)
             {
-                Debug.LogError($"The sandbox requires Player/Move, Jump, Look and Attack in {ActionsPath}.");
+                Debug.LogError($"The sandbox requires Player/Move, Jump, Look, Attack and LockOn in {ActionsPath}.");
                 return;
             }
 
@@ -60,6 +61,7 @@ namespace ActionRpg.Editor
             CreateBox("Low platform", terrain, new Vector3(-4f, 0.4f, 3f), new Vector3(3f, 0.8f, 3f));
             CreateBox("High platform", terrain, new Vector3(-4f, 0.675f, 6f), new Vector3(3f, 1.35f, 3f));
             CreateBox("Wall", terrain, new Vector3(-8f, 1.5f, 0f), new Vector3(1f, 3f, 6f));
+            CreateBox("Lock-on Cover", terrain, new Vector3(-2.8f, 1.3f, -2.7f), new Vector3(0.8f, 2.6f, 0.8f));
 
             GameObject ramp = CreateBox("Ramp", terrain, new Vector3(4f, 0.33f, 3f), new Vector3(3f, 0.4f, 4f));
             ramp.transform.localRotation = Quaternion.Euler(-15f, 0f, 0f);
@@ -97,6 +99,7 @@ namespace ActionRpg.Editor
             player.transform.position = new Vector3(0f, 0.04f, 0f);
             CharacterMotor motor = player.AddComponent<CharacterMotor>();
             player.AddComponent<GroundAttack>();
+            TargetLock targetLock = player.AddComponent<TargetLock>();
             LocomotionInput input = player.GetComponent<LocomotionInput>();
             input.Actions = actions;
 
@@ -122,9 +125,12 @@ namespace ActionRpg.Editor
             cameraObject.tag = "MainCamera";
             cameraObject.AddComponent<AudioListener>();
             OrbitCamera orbit = cameraObject.AddComponent<OrbitCamera>();
-            cameraObject.GetComponent<Camera>().nearClipPlane = 0.1f;
+            Camera view = cameraObject.GetComponent<Camera>();
+            view.nearClipPlane = 0.1f;
+            targetLock.View = view;
             orbit.Target = player.transform;
             orbit.Input = input;
+            orbit.Lock = targetLock;
             orbit.SnapToTarget();
             motor.MovementCamera = cameraObject.transform;
         }

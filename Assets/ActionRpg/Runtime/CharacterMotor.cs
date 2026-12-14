@@ -25,6 +25,7 @@ namespace ActionRpg
 
         private CharacterController controller;
         private LocomotionInput input;
+        private TargetLock targetLock;
         private Vector3 planarVelocity;
         private float verticalSpeed;
 
@@ -38,6 +39,7 @@ namespace ActionRpg
         {
             controller = GetComponent<CharacterController>();
             input = GetComponent<LocomotionInput>();
+            targetLock = GetComponent<TargetLock>();
         }
 
         private void OnEnable()
@@ -54,7 +56,11 @@ namespace ActionRpg
 
             bool grounded = controller.isGrounded && verticalSpeed <= 0f;
             bool jumping = grounded && input.JumpPressedThisFrame();
-            Vector3 direction = GetMoveDirection(input.ReadMove());
+            Vector3? lockDirection = targetLock != null ? targetLock.PlanarDirection : null;
+            Vector3 forward = lockDirection ?? GetCameraForward();
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            Vector2 move = input.ReadMove();
+            Vector3 direction = right * move.x + forward * move.y;
             bool hasMoveInput = direction.sqrMagnitude > 0f;
 
             // Takeoff uses ground steering for this frame. Once airborne, the air rates take over.
@@ -63,10 +69,11 @@ namespace ActionRpg
             planarVelocity = Vector3.MoveTowards(
                 planarVelocity, direction * maxSpeed, (hasMoveInput ? acceleration : braking) * deltaTime);
 
-            if (hasMoveInput)
+            Vector3 facingDirection = lockDirection ?? direction;
+            if (facingDirection.sqrMagnitude > 0f)
             {
                 float turnSpeed = grounded ? groundTurnSpeed : airTurnSpeed;
-                Quaternion facing = Quaternion.LookRotation(direction, Vector3.up);
+                Quaternion facing = Quaternion.LookRotation(facingDirection, Vector3.up);
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, facing, turnSpeed * deltaTime);
             }
 
@@ -94,7 +101,7 @@ namespace ActionRpg
                 verticalSpeed = -groundContactSpeed;
         }
 
-        private Vector3 GetMoveDirection(Vector2 move)
+        private Vector3 GetCameraForward()
         {
             Vector3 forward = Vector3.forward;
             if (movementCamera != null)
@@ -106,8 +113,7 @@ namespace ActionRpg
                 forward.Normalize();
             }
 
-            Vector3 right = Vector3.Cross(Vector3.up, forward);
-            return right * move.x + forward * move.y;
+            return forward;
         }
     }
 }

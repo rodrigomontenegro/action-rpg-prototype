@@ -8,8 +8,8 @@ namespace ActionRpg
     {
         [SerializeField] private InputActionAsset actions;
 
-        private (InputAction Move, InputAction Jump, InputAction Look, InputAction Attack) keyboard;
-        private (InputAction Move, InputAction Jump, InputAction Look, InputAction Attack) gamepad;
+        private (InputAction Move, InputAction Jump, InputAction Look, InputAction Attack, InputAction LockOn) keyboard;
+        private (InputAction Move, InputAction Jump, InputAction Look, InputAction Attack, InputAction LockOn) gamepad;
         private int mouseCaptureFrame = -1;
 
         public InputActionAsset Actions
@@ -60,6 +60,11 @@ namespace ActionRpg
                  (mouseCaptureFrame != Time.frameCount || keyboard.Attack.activeControl?.device is Keyboard));
         }
 
+        public bool LockOnPressedThisFrame()
+        {
+            return keyboard.LockOn?.WasPressedThisFrame() == true || gamepad.LockOn?.WasPressedThisFrame() == true;
+        }
+
         public void ConsumeMouseCaptureClick()
         {
             mouseCaptureFrame = Time.frameCount;
@@ -77,8 +82,8 @@ namespace ActionRpg
             return gamepad.Look?.ReadValue<Vector2>() ?? Vector2.zero;
         }
 
-        private static (InputAction Move, InputAction Jump, InputAction Look, InputAction Attack) EnableDeviceActions(
-            InputActionMap source, string group)
+        private static (InputAction Move, InputAction Jump, InputAction Look, InputAction Attack, InputAction LockOn)
+            EnableDeviceActions(InputActionMap source, string group)
         {
             InputActionMap map = source.Clone();
             map.bindingMask = InputBinding.MaskByGroup(group);
@@ -86,11 +91,13 @@ namespace ActionRpg
             InputAction jump = map.FindAction("Jump", throwIfNotFound: true);
             InputAction look = map.FindAction("Look");
             InputAction attack = map.FindAction("Attack");
+            InputAction lockOn = map.FindAction("LockOn");
             move.Enable();
             jump.Enable();
             look?.Enable();
             attack?.Enable();
-            return (move, jump, look, attack);
+            lockOn?.Enable();
+            return (move, jump, look, attack, lockOn);
         }
 
         private static void DisposeDeviceActions(InputAction move)

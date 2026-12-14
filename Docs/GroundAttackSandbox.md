@@ -39,4 +39,4 @@ Con **Lock Cursor** activado, hacé clic en **Game** para capturar el puntero y 
 | Practice Target | Flash Duration | 0,12 s |
 | Practice Target | Idle Color / Hit Color | Azul / ámbar |
 
-El ataque solo empieza en suelo. En el momento del impacto, el volumen usa la posición actual del jugador y la orientación que tenía al iniciar el ataque. Una sola consulta aplica daño por blanco y descarta colliders adicionales de ese mismo blanco. La recuperación empieza al aplicar el impacto.
+El ataque solo empieza en suelo. En el momento del impacto, el volumen usa la posición actual del jugador y la orientación elegida al iniciar el ataque. Con [fijación de objetivo](TargetLockSandbox.md), esa orientación apunta al blanco fijado. Una sola consulta aplica daño por blanco y descarta colliders adicionales de ese mismo blanco. La recuperación empieza al aplicar el impacto.

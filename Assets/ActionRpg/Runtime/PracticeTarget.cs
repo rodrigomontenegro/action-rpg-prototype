@@ -8,6 +8,7 @@ namespace ActionRpg
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         [SerializeField, Min(1)] private int maxHealth = 3;
+        [SerializeField, Min(0f)] private float aimHeight = 1.1f;
         [SerializeField, Min(0.01f)] private float flashDuration = 0.12f;
         [SerializeField] private Color idleColor = new Color(0.12f, 0.52f, 0.8f);
         [SerializeField] private Color hitColor = new Color(1f, 0.55f, 0.05f);
@@ -19,6 +20,9 @@ namespace ActionRpg
         private MaterialPropertyBlock properties;
         private double flashUntil;
         private bool flashing;
+
+        public bool IsAlive => isActiveAndEnabled && currentHealth > 0;
+        public Vector3 AimPoint => transform.position + Vector3.up * aimHeight;
 
         private void Awake()
         {

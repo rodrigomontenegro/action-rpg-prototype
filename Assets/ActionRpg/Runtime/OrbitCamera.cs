@@ -10,6 +10,7 @@ namespace ActionRpg
     {
         [SerializeField] private Transform target;
         [SerializeField] private LocomotionInput input;
+        [SerializeField] private TargetLock targetLock;
 
         [Header("Orbit")]
         [SerializeField, Min(0f)] private float mouseSensitivity = 0.12f;
@@ -25,6 +26,12 @@ namespace ActionRpg
         [SerializeField] private float focusHeight = 1.2f;
         [SerializeField, Min(0.01f)] private float followSharpness = 12f;
 
+        [Header("Target framing")]
+        [SerializeField, Range(0f, 1f)] private float targetFocusWeight = 0.45f;
+        [SerializeField, Range(-60f, 60f)] private float lockYawOffset = 22f;
+        [SerializeField, Range(-85f, 85f)] private float lockPitch = 24f;
+        [SerializeField, Min(0.01f)] private float lockTurnSharpness = 9f;
+
         [Header("Obstructions")]
         [SerializeField] private LayerMask obstructionLayers = Physics.DefaultRaycastLayers;
         [SerializeField, Min(0.01f)] private float collisionRadius = 0.25f;
@@ -35,6 +42,7 @@ namespace ActionRpg
         private readonly Collider[] overlapBuffer = new Collider[16];
         private Camera view;
         private Vector3 focus;
+        private Vector3 framingOffset;
         private float currentDistance;
         private float yaw;
         private float pitch;
@@ -50,6 +58,12 @@ namespace ActionRpg
         {
             get => input;
             set => input = value;
+        }
+
+        public TargetLock Lock
+        {
+            get => targetLock;
+            set => targetLock = value;
         }
 
         private void Awake()
@@ -90,12 +104,28 @@ namespace ActionRpg
             if (Time.deltaTime <= 0f)
                 return;
 
-            Vector2 rotation = input.ReadGamepadLook() * (gamepadTurnSpeed * Time.deltaTime);
-            if (readMouse)
-                rotation += input.ReadMouseLook() * mouseSensitivity;
+            if (targetLock != null && targetLock.CurrentTarget != null)
+            {
+                Vector3? direction = targetLock.PlanarDirection;
+                float blend = 1f - Mathf.Exp(-lockTurnSharpness * Time.deltaTime);
+                if (direction.HasValue)
+                {
+                    Vector3 bearing = direction.Value;
+                    float lockYaw = Mathf.Atan2(bearing.x, bearing.z) * Mathf.Rad2Deg + lockYawOffset;
+                    yaw = Mathf.LerpAngle(yaw, lockYaw, blend);
+                }
 
-            yaw = Mathf.Repeat(yaw + rotation.x, 360f);
-            pitch = Mathf.Clamp(pitch - rotation.y, minPitch, maxPitch);
+                pitch = Mathf.Lerp(pitch, Mathf.Clamp(lockPitch, minPitch, maxPitch), blend);
+            }
+            else
+            {
+                Vector2 rotation = input.ReadGamepadLook() * (gamepadTurnSpeed * Time.deltaTime);
+                if (readMouse)
+                    rotation += input.ReadMouseLook() * mouseSensitivity;
+
+                yaw = Mathf.Repeat(yaw + rotation.x, 360f);
+                pitch = Mathf.Clamp(pitch - rotation.y, minPitch, maxPitch);
+            }
 
             // The motor reads this heading in Update. Position follows after the motor moves.
             transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
@@ -108,11 +138,21 @@ namespace ActionRpg
 
             float deltaTime = Time.deltaTime;
             Vector3 targetFocus = target.position + Vector3.up * focusHeight;
-            focus = Vector3.Lerp(focus, targetFocus, 1f - Mathf.Exp(-followSharpness * deltaTime));
+            float blend = 1f - Mathf.Exp(-followSharpness * deltaTime);
+            focus = Vector3.Lerp(focus, targetFocus, blend);
 
-            Vector3 direction = -transform.forward;
+            PracticeTarget locked = targetLock != null ? targetLock.CurrentTarget : null;
+            Vector3 desiredOffset = locked != null
+                ? (locked.AimPoint - targetFocus) * targetFocusWeight
+                : Vector3.zero;
+            framingOffset = Vector3.Lerp(framingOffset, desiredOffset, blend);
+
+            // Keep the collision probe anchored near the player even when framing is biased toward a target.
+            Vector3 cameraArm = framingOffset - transform.forward * distance;
+            float armLength = cameraArm.magnitude;
+            Vector3 direction = armLength > 0.001f ? cameraArm / armLength : -transform.forward;
             float radius = GetProbeRadius();
-            float allowedDistance = GetAllowedDistance(targetFocus, direction, radius);
+            float allowedDistance = GetAllowedDistance(targetFocus, direction, armLength, radius);
 
             currentDistance = allowedDistance < currentDistance
                 ? allowedDistance
@@ -129,6 +169,7 @@ namespace ActionRpg
             yaw = initialYaw;
             pitch = Mathf.Clamp(initialPitch, minPitch, maxPitch);
             focus = target.position + Vector3.up * focusHeight;
+            framingOffset = Vector3.zero;
             currentDistance = distance;
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
             transform.SetPositionAndRotation(focus - rotation * Vector3.forward * currentDistance, rotation);
@@ -140,8 +181,11 @@ namespace ActionRpg
             return Mathf.Max(collisionRadius, Vector3.Distance(transform.position, nearCorner));
         }
 
-        private float GetAllowedDistance(Vector3 targetFocus, Vector3 direction, float radius)
+        private float GetAllowedDistance(Vector3 targetFocus, Vector3 direction, float armLength, float radius)
         {
+            if (armLength <= 0.001f)
+                return 0f;
+
             // A sphere cast skips colliders that already overlap its origin. Drop the follow lag when
             // the smoothed focus crosses a corner, then use the player's current focus for the cast.
             if (OverlapsObstruction(focus, radius))
@@ -151,17 +195,17 @@ namespace ActionRpg
                     return 0f;
             }
 
-            int count = Physics.SphereCastNonAlloc(focus, radius, direction, castBuffer, distance, obstructionLayers,
+            int count = Physics.SphereCastNonAlloc(focus, radius, direction, castBuffer, armLength, obstructionLayers,
                 QueryTriggerInteraction.Ignore);
             RaycastHit[] hits = castBuffer;
             if (count == castBuffer.Length)
             {
-                hits = Physics.SphereCastAll(focus, radius, direction, distance, obstructionLayers,
+                hits = Physics.SphereCastAll(focus, radius, direction, armLength, obstructionLayers,
                     QueryTriggerInteraction.Ignore);
                 count = hits.Length;
             }
 
-            float allowedDistance = distance;
+            float allowedDistance = armLength;
             for (int i = 0; i < count; i++)
             {
                 if (IsObstruction(hits[i].collider))
