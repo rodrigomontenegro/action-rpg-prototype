@@ -12,10 +12,11 @@ namespace ActionRpg
         [SerializeField, Min(0f)] private float occlusionGrace = 0.35f;
         [SerializeField, Min(0f)] private float sightHeight = 1.2f;
         [SerializeField] private LayerMask obstructionLayers = Physics.DefaultRaycastLayers;
+        [SerializeField, Min(0f)] private float coverSampleOffset = 0.25f;
         [SerializeField, Min(0f)] private float markerOffset = 0.65f;
         [SerializeField, Min(8f)] private float markerSize = 24f;
 
-        private readonly RaycastHit[] sightHits = new RaycastHit[16];
+        private readonly CombatSight sight = new CombatSight();
         private LocomotionInput input;
         private PracticeTarget selected;
         private PracticeTarget markedTarget;
@@ -188,29 +189,25 @@ namespace ActionRpg
 
         private bool HasLineOfSight(Vector3 origin, PracticeTarget target)
         {
-            Vector3 offset = target.AimPoint - origin;
-            float length = offset.magnitude;
-            if (length <= 0.001f)
+            Vector3 center = target.AimPoint;
+            if (IsSampleVisible(origin, center, target))
                 return true;
+            if (coverSampleOffset <= 0f)
+                return false;
 
-            Vector3 direction = offset / length;
-            int count = Physics.RaycastNonAlloc(origin, direction, sightHits, length, obstructionLayers,
-                QueryTriggerInteraction.Ignore);
-            RaycastHit[] hits = sightHits;
-            if (count == sightHits.Length)
-            {
-                hits = Physics.RaycastAll(origin, direction, length, obstructionLayers, QueryTriggerInteraction.Ignore);
-                count = hits.Length;
-            }
+            // A narrow obstruction can hide the center while leaving the target visible around it.
+            Vector3 side = Vector3.Cross(Vector3.up, center - origin).normalized * coverSampleOffset;
+            Vector3 up = Vector3.up * coverSampleOffset;
+            return IsSampleVisible(origin, center + side, target) ||
+                IsSampleVisible(origin, center - side, target) ||
+                IsSampleVisible(origin, center + up, target) ||
+                IsSampleVisible(origin, center - up, target);
+        }
 
-            for (int i = 0; i < count; i++)
-            {
-                Collider hit = hits[i].collider;
-                if (hit != null && !hit.transform.IsChildOf(transform) && !hit.transform.IsChildOf(target.transform))
-                    return false;
-            }
-
-            return true;
+        private bool IsSampleVisible(Vector3 origin, Vector3 sample, PracticeTarget target)
+        {
+            return sight.IsClear(origin, sample, transform, target.transform, obstructionLayers,
+                ignorePracticeTargets: true);
         }
 
         private Rect GetMarkerRect(PracticeTarget target)

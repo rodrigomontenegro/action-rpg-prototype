@@ -16,3 +16,7 @@ Ataque de suelo con anticipación, recuperación y dos blancos de práctica en e
 ## Milestone 04 · Fijación de objetivo
 
 Fijación manual con encuadre de combate, desplazamiento lateral y ataque orientado al blanco. [Checklist de aceptación y parámetros](Docs/TargetLockSandbox.md).
+
+## Milestone 05 · Enemigo de práctica
+
+Encuentro con ataque anunciado, ventana de recuperación y vida del jugador. [Checklist en Unity y parámetros](Docs/PracticeEncounterSandbox.md).
