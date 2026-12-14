@@ -8,6 +8,7 @@ namespace ActionRpg
     {
         [SerializeField, Min(1)] private int maxHealth = 3;
         [SerializeField] private int currentHealth = 3;
+        [SerializeField, Min(0f)] private float hitStunDuration = 0.30f;
 
         private CharacterMotor motor;
         private GroundAttack groundAttack;
@@ -16,10 +17,12 @@ namespace ActionRpg
         private TargetLock targetLock;
         private string defenseMessage;
         private double defenseMessageUntil;
+        private double stunnedUntil;
 
         public CharacterController Hurtbox { get; private set; }
         public Vector3 AimPoint => transform.TransformPoint(Hurtbox.center);
         public bool IsAlive => isActiveAndEnabled && currentHealth > 0;
+        internal bool IsStunned => IsAlive && Time.timeAsDouble < stunnedUntil;
 
         private void Awake()
         {
@@ -56,6 +59,14 @@ namespace ActionRpg
 
             defenseMessageUntil = 0d;
             currentHealth = Mathf.Max(0, currentHealth - damage);
+            stunnedUntil = Time.timeAsDouble + hitStunDuration;
+            if (groundAttack != null)
+                groundAttack.Interrupt();
+            if (dodge != null)
+                dodge.Interrupt();
+            if (guard != null)
+                guard.Stop();
+
             if (currentHealth > 0)
                 return;
 
@@ -85,6 +96,8 @@ namespace ActionRpg
             GUI.Box(new Rect(16f, 16f, 108f, 30f), $"Vida  {currentHealth}/{maxHealth}");
             if (Time.timeAsDouble < defenseMessageUntil)
                 GUI.Box(new Rect(16f, 50f, 140f, 26f), defenseMessage);
+            else if (IsStunned)
+                GUI.Box(new Rect(16f, 50f, 140f, 26f), "Aturdido");
             else if (guard != null && guard.IsGuarding)
                 GUI.Box(new Rect(16f, 50f, 140f, 26f), guard.HasBlockWindow ? "Bloqueo" : "Guardia");
             if (currentHealth == 0)

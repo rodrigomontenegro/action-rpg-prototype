@@ -28,3 +28,7 @@ Desplazamiento direccional con recuperación y una ventana de invulnerabilidad. 
 ## Milestone 07 · Combo básico de suelo
 
 Dos golpes rápidos y un remate, con una pulsación de enlace en reserva. [Checklist en Unity y parámetros](Docs/GroundComboSandbox.md).
+
+## Milestone 08 · Reacciones al daño e interrupciones
+
+El daño interrumpe las acciones del jugador y un remate a tiempo cancela el ataque anunciado del enemigo. [Checklist en Unity y parámetros](Docs/CombatInterruptionsSandbox.md).

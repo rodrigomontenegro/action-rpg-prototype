@@ -23,6 +23,8 @@ namespace ActionRpg
         private double flashUntil;
         private bool flashing;
 
+        internal event System.Action Interrupted;
+
         internal static IReadOnlyList<PracticeTarget> ActiveTargets => activeTargets;
         public bool IsAlive => isActiveAndEnabled && currentHealth > 0;
         public Vector3 AimPoint => transform.position + Vector3.up * aimHeight;
@@ -70,6 +72,11 @@ namespace ActionRpg
 
         public void TakeHit(int damage)
         {
+            TakeHit(damage, interrupts: false);
+        }
+
+        internal void TakeHit(int damage, bool interrupts)
+        {
             if (!isActiveAndEnabled || currentHealth <= 0 || damage <= 0)
                 return;
 
@@ -83,6 +90,10 @@ namespace ActionRpg
             {
                 foreach (Collider hitbox in GetComponentsInChildren<Collider>())
                     hitbox.enabled = false;
+            }
+            else if (interrupts)
+            {
+                Interrupted?.Invoke();
             }
         }
 

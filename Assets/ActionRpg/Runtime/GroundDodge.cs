@@ -38,6 +38,11 @@ namespace ActionRpg
 
         private void OnDisable()
         {
+            Interrupt();
+        }
+
+        internal void Interrupt()
+        {
             traveling = false;
             readyAt = 0d;
         }

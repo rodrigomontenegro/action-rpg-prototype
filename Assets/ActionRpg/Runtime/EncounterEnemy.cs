@@ -9,6 +9,7 @@ namespace ActionRpg
     {
         [SerializeField] private PlayerHealth player;
         [SerializeField] private Transform telegraph;
+        [SerializeField] private GameObject stunIndicator;
 
         [Header("Detection and movement")]
         [SerializeField, Min(0.1f)] private float detectionRange = 8f;
@@ -23,12 +24,14 @@ namespace ActionRpg
         [SerializeField, Min(0.01f)] private float reach = 2.2f;
         [SerializeField, Min(0.01f)] private float width = 1.6f;
         [SerializeField, Min(0.01f)] private float height = 1.4f;
+        [SerializeField, Min(0f)] private float finisherStunDuration = 0.50f;
 
         private enum Phase
         {
             Ready,
             Windup,
-            Recovery
+            Recovery,
+            Stunned
         }
 
         private readonly CombatSight sight = new CombatSight();
@@ -51,6 +54,12 @@ namespace ActionRpg
             set => telegraph = value;
         }
 
+        public GameObject StunIndicator
+        {
+            get => stunIndicator;
+            set => stunIndicator = value;
+        }
+
         private bool CanAct => health.IsAlive && controller.enabled && player != null && player.IsAlive;
 
         private void Awake()
@@ -58,24 +67,25 @@ namespace ActionRpg
             controller = GetComponent<CharacterController>();
             health = GetComponent<PracticeTarget>();
 
-            if (telegraph != null && telegraph.TryGetComponent(out Renderer floorMarker))
-            {
-                var properties = new MaterialPropertyBlock();
-                properties.SetColor("_BaseColor", new Color(1f, 0.25f, 0.08f));
-                floorMarker.SetPropertyBlock(properties);
-            }
+            TintIndicator(telegraph != null ? telegraph.gameObject : null, new Color(1f, 0.25f, 0.08f));
+            TintIndicator(stunIndicator, new Color(0.2f, 0.85f, 1f));
         }
 
         private void OnEnable()
         {
             phase = Phase.Ready;
             verticalSpeed = 0f;
+            health.Interrupted += Interrupt;
             SetTelegraph(false);
+            SetStunIndicator(false);
         }
 
         private void OnDisable()
         {
+            if (health != null)
+                health.Interrupted -= Interrupt;
             SetTelegraph(false);
+            SetStunIndicator(false);
         }
 
         private void Update()
@@ -85,8 +95,11 @@ namespace ActionRpg
                 return;
 
             double now = Time.timeAsDouble;
-            if (phase == Phase.Recovery && now >= phaseEndsAt)
+            if ((phase == Phase.Recovery || phase == Phase.Stunned) && now >= phaseEndsAt)
+            {
+                SetStunIndicator(false);
                 phase = Phase.Ready;
+            }
 
             Vector3 horizontalStep = phase == Phase.Ready ? GetApproachStep(deltaTime, now) : Vector3.zero;
             verticalSpeed = controller.isGrounded ? -2f : Mathf.Max(-24f, verticalSpeed - 24f * deltaTime);
@@ -95,13 +108,14 @@ namespace ActionRpg
 
         private void LateUpdate()
         {
-            // Resolve after the player attack so a defeated enemy cannot finish a pending strike.
+            // Resolve after the player attack, which can defeat or interrupt this windup.
             if (!CanAct)
             {
-                if (phase == Phase.Windup)
+                if (phase == Phase.Windup || phase == Phase.Stunned)
                 {
                     phase = Phase.Ready;
                     SetTelegraph(false);
+                    SetStunIndicator(false);
                 }
 
                 return;
@@ -116,6 +130,17 @@ namespace ActionRpg
             SetTelegraph(false);
             if (HasLineOfSight() && PlayerOverlapsStrike())
                 player.TakeHit(damage, transform.position);
+        }
+
+        private void Interrupt()
+        {
+            if (!CanAct)
+                return;
+
+            phase = Phase.Stunned;
+            phaseEndsAt = Time.timeAsDouble + finisherStunDuration;
+            SetTelegraph(false);
+            SetStunIndicator(finisherStunDuration > 0f);
         }
 
         private Vector3 GetApproachStep(float deltaTime, double now)
@@ -187,6 +212,22 @@ namespace ActionRpg
             }
 
             telegraph.gameObject.SetActive(visible);
+        }
+
+        private void SetStunIndicator(bool visible)
+        {
+            if (stunIndicator != null)
+                stunIndicator.SetActive(visible);
+        }
+
+        private static void TintIndicator(GameObject indicator, Color color)
+        {
+            if (indicator == null || !indicator.TryGetComponent(out Renderer indicatorRenderer))
+                return;
+
+            var properties = new MaterialPropertyBlock();
+            properties.SetColor("_BaseColor", color);
+            indicatorRenderer.SetPropertyBlock(properties);
         }
     }
 }

@@ -29,6 +29,7 @@ namespace ActionRpg
         private GroundAttack groundAttack;
         private GroundDodge dodge;
         private GroundGuard guard;
+        private PlayerHealth playerHealth;
         private Vector3 planarVelocity;
         private PracticeTarget orbitTarget;
         private Vector2 orbitVelocity;
@@ -48,6 +49,7 @@ namespace ActionRpg
             groundAttack = GetComponent<GroundAttack>();
             dodge = GetComponent<GroundDodge>();
             guard = GetComponent<GroundGuard>();
+            playerHealth = GetComponent<PlayerHealth>();
         }
 
         private void OnEnable()
@@ -64,6 +66,7 @@ namespace ActionRpg
                 return;
 
             bool grounded = controller.isGrounded && verticalSpeed <= 0f;
+            bool stunned = playerHealth != null && playerHealth.IsStunned;
             if (!grounded && dodge != null && dodge.IsTraveling)
                 FinishDodgeAtLedge();
 
@@ -71,7 +74,7 @@ namespace ActionRpg
                 guard.Stop();
 
             bool blocking = guard != null && guard.IsGuarding;
-            bool jumping = grounded && !blocking && (dodge == null || !dodge.IsTraveling) &&
+            bool jumping = grounded && !stunned && !blocking && (dodge == null || !dodge.IsTraveling) &&
                 input.JumpPressedThisFrame();
             PracticeTarget locked = targetLock != null ? targetLock.CurrentTarget : null;
             Vector3? lockDirection = targetLock != null ? targetLock.PlanarDirection : null;
@@ -82,7 +85,7 @@ namespace ActionRpg
             bool hasMoveInput = direction.sqrMagnitude > 0f;
 
             bool directed = direction.sqrMagnitude > 0.0001f;
-            if (grounded && !jumping && !blocking && input.DodgePressedThisFrame() &&
+            if (grounded && !stunned && !jumping && !blocking && input.DodgePressedThisFrame() &&
                 (groundAttack == null || !groundAttack.IsBusy) && (dodge == null || !dodge.IsBusy))
             {
                 if (directed && dodge != null)
@@ -96,9 +99,9 @@ namespace ActionRpg
             float braking = grounded ? groundBraking : airBraking;
             float steering = (hasMoveInput ? acceleration : braking) * deltaTime;
             Vector3 planarDisplacement = Vector3.zero;
-            bool dodging = dodge != null && dodge.TryGetDisplacement(out planarDisplacement);
+            bool dodging = !stunned && dodge != null && dodge.TryGetDisplacement(out planarDisplacement);
             blocking = guard != null && guard.IsGuarding;
-            if (dodging || blocking)
+            if (stunned || dodging || blocking)
             {
                 orbitTarget = null;
                 planarVelocity = Vector3.zero;
@@ -115,7 +118,7 @@ namespace ActionRpg
             }
 
             Vector3 facingDirection = lockDirection ?? (dodging ? dodge.Facing : direction);
-            if (!blocking && facingDirection.sqrMagnitude > 0f)
+            if (!stunned && !blocking && facingDirection.sqrMagnitude > 0f)
             {
                 float turnSpeed = grounded ? groundTurnSpeed : airTurnSpeed;
                 Quaternion facing = Quaternion.LookRotation(facingDirection, Vector3.up);
