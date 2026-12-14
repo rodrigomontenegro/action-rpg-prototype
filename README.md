@@ -8,3 +8,7 @@ Controlador modular con movimiento relativo a cámara, salto, control aéreo y u
 ## Milestone 02 · Cámara orbital
 
 Cámara manual con mouse o stick derecho y ajuste de distancia ante obstáculos. [Checklist de aceptación y parámetros](Docs/OrbitCameraSandbox.md).
+
+## Milestone 03 · Ataque básico y blancos
+
+Ataque de suelo con anticipación, recuperación y dos blancos de práctica en el sandbox. [Controles, checklist y parámetros](Docs/GroundAttackSandbox.md).

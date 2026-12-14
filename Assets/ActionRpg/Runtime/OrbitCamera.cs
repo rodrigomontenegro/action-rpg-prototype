@@ -210,6 +210,7 @@ namespace ActionRpg
             ownsCursorLock = false;
             if (Mouse.current?.leftButton.wasPressedThisFrame == true)
             {
+                input.ConsumeMouseCaptureClick();
                 Cursor.lockState = CursorLockMode.Locked;
                 ownsCursorLock = true;
             }
