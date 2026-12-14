@@ -25,7 +25,10 @@ namespace ActionRpg
 
         private CharacterController controller;
         private LocomotionInput input;
+        private TargetLock targetLock;
         private Vector3 planarVelocity;
+        private PracticeTarget orbitTarget;
+        private Vector2 orbitVelocity;
         private float verticalSpeed;
 
         public Transform MovementCamera
@@ -38,11 +41,13 @@ namespace ActionRpg
         {
             controller = GetComponent<CharacterController>();
             input = GetComponent<LocomotionInput>();
+            targetLock = GetComponent<TargetLock>();
         }
 
         private void OnEnable()
         {
             planarVelocity = Vector3.zero;
+            orbitTarget = null;
             verticalSpeed = 0f;
         }
 
@@ -54,19 +59,35 @@ namespace ActionRpg
 
             bool grounded = controller.isGrounded && verticalSpeed <= 0f;
             bool jumping = grounded && input.JumpPressedThisFrame();
-            Vector3 direction = GetMoveDirection(input.ReadMove());
+            PracticeTarget locked = targetLock != null ? targetLock.CurrentTarget : null;
+            Vector3? lockDirection = targetLock != null ? targetLock.PlanarDirection : null;
+            Vector3 forward = lockDirection ?? GetCameraForward();
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            Vector2 move = input.ReadMove();
+            Vector3 direction = right * move.x + forward * move.y;
             bool hasMoveInput = direction.sqrMagnitude > 0f;
 
             // Takeoff uses ground steering for this frame. Once airborne, the air rates take over.
             float acceleration = grounded ? groundAcceleration : airAcceleration;
             float braking = grounded ? groundBraking : airBraking;
-            planarVelocity = Vector3.MoveTowards(
-                planarVelocity, direction * maxSpeed, (hasMoveInput ? acceleration : braking) * deltaTime);
+            float steering = (hasMoveInput ? acceleration : braking) * deltaTime;
+            Vector3 planarDisplacement;
+            if (locked != null && lockDirection.HasValue)
+            {
+                planarDisplacement = GetOrbitDisplacement(locked, move, forward, right, steering, deltaTime);
+            }
+            else
+            {
+                orbitTarget = null;
+                planarVelocity = Vector3.MoveTowards(planarVelocity, direction * maxSpeed, steering);
+                planarDisplacement = planarVelocity * deltaTime;
+            }
 
-            if (hasMoveInput)
+            Vector3 facingDirection = lockDirection ?? direction;
+            if (facingDirection.sqrMagnitude > 0f)
             {
                 float turnSpeed = grounded ? groundTurnSpeed : airTurnSpeed;
-                Quaternion facing = Quaternion.LookRotation(direction, Vector3.up);
+                Quaternion facing = Quaternion.LookRotation(facingDirection, Vector3.up);
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, facing, turnSpeed * deltaTime);
             }
 
@@ -86,7 +107,7 @@ namespace ActionRpg
                 verticalDisplacement = (initialSpeed + verticalSpeed) * 0.5f * deltaTime;
             }
 
-            Vector3 displacement = planarVelocity * deltaTime + Vector3.up * verticalDisplacement;
+            Vector3 displacement = planarDisplacement + Vector3.up * verticalDisplacement;
             CollisionFlags collisions = controller.Move(displacement);
             if ((collisions & CollisionFlags.Above) != 0 && verticalSpeed > 0f)
                 verticalSpeed = 0f;
@@ -94,7 +115,31 @@ namespace ActionRpg
                 verticalSpeed = -groundContactSpeed;
         }
 
-        private Vector3 GetMoveDirection(Vector2 move)
+        private Vector3 GetOrbitDisplacement(PracticeTarget locked, Vector2 move, Vector3 forward, Vector3 right,
+            float steering, float deltaTime)
+        {
+            if (orbitTarget != locked)
+            {
+                orbitTarget = locked;
+                orbitVelocity = new Vector2(Vector3.Dot(planarVelocity, right), Vector3.Dot(planarVelocity, forward));
+            }
+
+            orbitVelocity = Vector2.MoveTowards(orbitVelocity, move * maxSpeed, steering);
+            float radius = Vector3.Dot(locked.AimPoint - transform.position, forward);
+            float nextRadius = Mathf.Max(0.01f, radius - orbitVelocity.y * deltaTime);
+            float averageRadius = (radius + nextRadius) * 0.5f;
+            float angle = orbitVelocity.x * deltaTime / averageRadius;
+
+            // Use the arc endpoint. Integrating a straight tangent each frame increases the radius.
+            float sin = Mathf.Sin(angle);
+            float cos = Mathf.Cos(angle);
+            Vector3 radial = right * sin - forward * cos;
+            Vector3 tangent = right * cos + forward * sin;
+            planarVelocity = tangent * orbitVelocity.x - radial * orbitVelocity.y;
+            return radial * nextRadius + forward * radius;
+        }
+
+        private Vector3 GetCameraForward()
         {
             Vector3 forward = Vector3.forward;
             if (movementCamera != null)
@@ -106,8 +151,7 @@ namespace ActionRpg
                 forward.Normalize();
             }
 
-            Vector3 right = Vector3.Cross(Vector3.up, forward);
-            return right * move.x + forward * move.y;
+            return forward;
         }
     }
 }

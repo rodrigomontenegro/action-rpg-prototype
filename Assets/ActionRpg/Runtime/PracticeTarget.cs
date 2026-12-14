@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ActionRpg
@@ -6,8 +7,10 @@ namespace ActionRpg
     public sealed class PracticeTarget : MonoBehaviour
     {
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        private static readonly List<PracticeTarget> activeTargets = new List<PracticeTarget>();
 
         [SerializeField, Min(1)] private int maxHealth = 3;
+        [SerializeField, Min(0f)] private float aimHeight = 1.1f;
         [SerializeField, Min(0.01f)] private float flashDuration = 0.12f;
         [SerializeField] private Color idleColor = new Color(0.12f, 0.52f, 0.8f);
         [SerializeField] private Color hitColor = new Color(1f, 0.55f, 0.05f);
@@ -20,12 +23,26 @@ namespace ActionRpg
         private double flashUntil;
         private bool flashing;
 
+        internal static IReadOnlyList<PracticeTarget> ActiveTargets => activeTargets;
+        public bool IsAlive => isActiveAndEnabled && currentHealth > 0;
+        public Vector3 AimPoint => transform.position + Vector3.up * aimHeight;
+
         private void Awake()
         {
             currentHealth = maxHealth;
             renderers = GetComponentsInChildren<Renderer>();
             properties = new MaterialPropertyBlock();
             SetColor(idleColor);
+        }
+
+        private void OnEnable()
+        {
+            activeTargets.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            activeTargets.Remove(this);
         }
 
         private void Update()
