@@ -28,6 +28,7 @@ namespace ActionRpg
         private TargetLock targetLock;
         private GroundAttack groundAttack;
         private GroundDodge dodge;
+        private GroundGuard guard;
         private Vector3 planarVelocity;
         private PracticeTarget orbitTarget;
         private Vector2 orbitVelocity;
@@ -46,6 +47,7 @@ namespace ActionRpg
             targetLock = GetComponent<TargetLock>();
             groundAttack = GetComponent<GroundAttack>();
             dodge = GetComponent<GroundDodge>();
+            guard = GetComponent<GroundGuard>();
         }
 
         private void OnEnable()
@@ -74,12 +76,18 @@ namespace ActionRpg
             Vector3 direction = right * move.x + forward * move.y;
             bool hasMoveInput = direction.sqrMagnitude > 0f;
 
-            if (grounded && !jumping && dodge != null && input.DodgePressedThisFrame() &&
-                (groundAttack == null || !groundAttack.IsBusy))
+            bool directed = direction.sqrMagnitude > 0.0001f;
+            bool holdingDefense = guard != null && input.DefenseIsHeld();
+            if (guard != null && (!guard.SkillUnlocked || !grounded || jumping || directed || !holdingDefense))
+                guard.Stop();
+
+            if (grounded && !jumping && input.DodgePressedThisFrame() &&
+                (groundAttack == null || !groundAttack.IsBusy) && (dodge == null || !dodge.IsBusy))
             {
-                bool directed = direction.sqrMagnitude > 0.0001f;
-                Vector3 facing = lockDirection ?? (directed ? direction : transform.forward);
-                dodge.StartIfReady(directed ? direction : -transform.forward, facing);
+                if (directed && dodge != null)
+                    dodge.StartIfReady(direction, lockDirection ?? direction);
+                else if (!directed && holdingDefense)
+                    guard.StartIfUnlocked();
             }
 
             // Takeoff uses ground steering for this frame. Once airborne, the air rates take over.
@@ -88,7 +96,8 @@ namespace ActionRpg
             float steering = (hasMoveInput ? acceleration : braking) * deltaTime;
             Vector3 planarDisplacement = Vector3.zero;
             bool dodging = dodge != null && dodge.TryGetDisplacement(out planarDisplacement);
-            if (dodging)
+            bool blocking = guard != null && guard.IsBlocking;
+            if (dodging || blocking)
             {
                 orbitTarget = null;
                 planarVelocity = Vector3.zero;
@@ -136,6 +145,8 @@ namespace ActionRpg
                 verticalSpeed = -groundContactSpeed;
             if (dodging && !controller.isGrounded)
                 FinishDodgeAtLedge();
+            if (blocking && !controller.isGrounded)
+                guard.Stop();
         }
 
         private void FinishDodgeAtLedge()

@@ -72,6 +72,11 @@ namespace ActionRpg
             return keyboard.Dodge?.WasPressedThisFrame() == true || gamepad.Dodge?.WasPressedThisFrame() == true;
         }
 
+        public bool DefenseIsHeld()
+        {
+            return keyboard.Dodge?.IsPressed() == true || gamepad.Dodge?.IsPressed() == true;
+        }
+
         public void ConsumeMouseCaptureClick()
         {
             mouseCaptureFrame = Time.frameCount;

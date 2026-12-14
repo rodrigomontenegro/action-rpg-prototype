@@ -128,6 +128,7 @@ namespace ActionRpg.Editor
             CharacterMotor motor = player.AddComponent<CharacterMotor>();
             player.AddComponent<GroundAttack>();
             player.AddComponent<GroundDodge>();
+            player.AddComponent<GroundGuard>().SkillUnlocked = true;
             TargetLock targetLock = player.AddComponent<TargetLock>();
             PlayerHealth health = player.AddComponent<PlayerHealth>();
             LocomotionInput input = player.GetComponent<LocomotionInput>();
