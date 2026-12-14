@@ -18,7 +18,9 @@ namespace ActionRpg
         private readonly RaycastHit[] sightHits = new RaycastHit[16];
         private LocomotionInput input;
         private PracticeTarget selected;
-        private PracticeTarget preview;
+        private PracticeTarget markedTarget;
+        private Rect markerRect;
+        private bool markerIsLocked;
         private double? occludedSince;
 
         public Camera View
@@ -52,12 +54,13 @@ namespace ActionRpg
         private void OnDisable()
         {
             ClearTarget();
-            preview = null;
+            markedTarget = null;
         }
 
         private void Update()
         {
-            if (view == null || !Application.isFocused || Time.deltaTime <= 0f || !input.LockOnPressedThisFrame())
+            if (view == null || !view.isActiveAndEnabled || !Application.isFocused || Time.deltaTime <= 0f ||
+                !input.LockOnPressedThisFrame())
                 return;
 
             if (CurrentTarget != null)
@@ -66,10 +69,11 @@ namespace ActionRpg
                 return;
             }
 
-            // Use the candidate shown in the previous render, even if the camera has just turned.
-            if (TryGetSelectableViewport(preview, out _))
+            // The camera can already have turned this frame. Use the last visible yellow marker,
+            // and recheck that its target has not died, left range, or become obstructed.
+            if (!markerIsLocked && IsCandidate(markedTarget) && HasClearView(markedTarget))
             {
-                selected = preview;
+                selected = markedTarget;
                 occludedSince = null;
             }
         }
@@ -77,8 +81,25 @@ namespace ActionRpg
         private void LateUpdate()
         {
             ValidateTarget();
-            // Sample the final camera pose before drawing the marker for the next press.
-            preview = CurrentTarget == null && view != null ? FindTarget() : null;
+            RefreshMarker();
+        }
+
+        private void RefreshMarker()
+        {
+            markedTarget = null;
+            if (view == null || !view.isActiveAndEnabled || !Application.isFocused || Time.deltaTime <= 0f)
+                return;
+
+            // Sample the final camera pose once, for both the marker and the next button press.
+            PracticeTarget locked = CurrentTarget;
+            markerIsLocked = locked != null;
+            if (markerIsLocked)
+                markedTarget = TryGetSelectableViewport(locked, out _) ? locked : null;
+            else
+                markedTarget = FindTarget();
+
+            if (markedTarget != null)
+                markerRect = GetMarkerRect(markedTarget);
         }
 
         private void ValidateTarget()
@@ -136,15 +157,27 @@ namespace ActionRpg
         private bool TryGetSelectableViewport(PracticeTarget candidate, out Vector3 viewport)
         {
             viewport = Vector3.zero;
-            if (candidate == null || !candidate.IsAlive || candidate.gameObject.scene != gameObject.scene ||
-                !IsInRange(candidate))
+            if (!IsCandidate(candidate))
                 return false;
 
             viewport = view.WorldToViewportPoint(candidate.AimPoint);
-            if (viewport.z <= view.nearClipPlane || viewport.x < 0f || viewport.x > 1f ||
-                viewport.y < 0f || viewport.y > 1f)
-                return false;
+            return IsInViewport(viewport) && HasClearView(candidate);
+        }
 
+        private bool IsInViewport(Vector3 viewport)
+        {
+            return viewport.z > view.nearClipPlane && viewport.z < view.farClipPlane &&
+                viewport.x >= 0f && viewport.x <= 1f && viewport.y >= 0f && viewport.y <= 1f;
+        }
+
+        private bool IsCandidate(PracticeTarget candidate)
+        {
+            return candidate != null && candidate.IsAlive && candidate.gameObject.scene == gameObject.scene &&
+                IsInRange(candidate);
+        }
+
+        private bool HasClearView(PracticeTarget candidate)
+        {
             return HasLineOfSight(SightOrigin, candidate) && HasLineOfSight(view.transform.position, candidate);
         }
 
@@ -180,28 +213,30 @@ namespace ActionRpg
             return true;
         }
 
-        private void OnGUI()
+        private Rect GetMarkerRect(PracticeTarget target)
         {
-            PracticeTarget locked = CurrentTarget;
-            PracticeTarget target = locked != null ? locked : preview;
-            if (Event.current.type != EventType.Repaint || view == null || target == null || !target.IsAlive)
-                return;
+            Vector3 anchor = target.AimPoint + Vector3.up * markerOffset;
+            if (!IsInViewport(view.WorldToViewportPoint(anchor)))
+                anchor = target.AimPoint;
 
-            Vector3 screenPoint = view.WorldToScreenPoint(target.AimPoint + Vector3.up * markerOffset);
-            if (screenPoint.z <= view.nearClipPlane)
-                return;
-
+            Vector3 screenPoint = view.WorldToScreenPoint(anchor);
             float halfSize = markerSize * 0.5f;
             Rect viewport = view.pixelRect;
             float x = Mathf.Clamp(screenPoint.x, viewport.xMin + halfSize, viewport.xMax - halfSize);
             float y = Mathf.Clamp(screenPoint.y, viewport.yMin + halfSize, viewport.yMax - halfSize);
-            Rect marker = new Rect(x - halfSize, Screen.height - y - halfSize, markerSize, markerSize);
+            return new Rect(x - halfSize, Screen.height - y - halfSize, markerSize, markerSize);
+        }
+
+        private void OnGUI()
+        {
+            if (Event.current.type != EventType.Repaint || !IsCandidate(markedTarget))
+                return;
 
             Color previousColor = GUI.color;
             GUI.color = Color.black;
-            DrawFrame(marker, 4f);
-            GUI.color = locked != null ? new Color(0.2f, 0.65f, 1f) : new Color(1f, 0.8f, 0.2f);
-            DrawFrame(new Rect(marker.x + 1f, marker.y + 1f, marker.width - 2f, marker.height - 2f), 2f);
+            DrawFrame(markerRect, 4f);
+            GUI.color = markerIsLocked ? new Color(0.2f, 0.65f, 1f) : new Color(1f, 0.8f, 0.2f);
+            DrawFrame(new Rect(markerRect.x + 1f, markerRect.y + 1f, markerRect.width - 2f, markerRect.height - 2f), 2f);
             GUI.color = previousColor;
         }
 
