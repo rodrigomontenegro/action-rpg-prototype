@@ -128,7 +128,13 @@ namespace ActionRpg.Editor
             CharacterMotor motor = player.AddComponent<CharacterMotor>();
             player.AddComponent<GroundAttack>();
             player.AddComponent<GroundDodge>();
-            player.AddComponent<GroundGuard>().SkillUnlocked = true;
+            GroundGuard guard = player.AddComponent<GroundGuard>();
+            guard.SkillUnlocked = true;
+            GameObject guardVisual = CreateVisualBox("Guard Visual", player.transform, new Vector3(0f, 1.15f, 0.57f),
+                new Vector3(0.9f, 0.65f, 0.07f));
+            guardVisual.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            guardVisual.SetActive(false);
+            guard.Visual = guardVisual.transform;
             TargetLock targetLock = player.AddComponent<TargetLock>();
             PlayerHealth health = player.AddComponent<PlayerHealth>();
             LocomotionInput input = player.GetComponent<LocomotionInput>();

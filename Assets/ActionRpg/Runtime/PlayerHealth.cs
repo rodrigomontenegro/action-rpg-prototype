@@ -48,7 +48,7 @@ namespace ActionRpg
                 return;
             }
 
-            if (source.HasValue && guard != null && guard.BlocksHitFrom(source.Value))
+            if (source.HasValue && guard != null && guard.TryBlockHitFrom(source.Value))
             {
                 ShowDefenseMessage("Golpe bloqueado");
                 return;
@@ -85,8 +85,8 @@ namespace ActionRpg
             GUI.Box(new Rect(16f, 16f, 108f, 30f), $"Vida  {currentHealth}/{maxHealth}");
             if (Time.timeAsDouble < defenseMessageUntil)
                 GUI.Box(new Rect(16f, 50f, 140f, 26f), defenseMessage);
-            else if (guard != null && guard.IsBlocking)
-                GUI.Box(new Rect(16f, 50f, 140f, 26f), "Bloqueo");
+            else if (guard != null && guard.IsGuarding)
+                GUI.Box(new Rect(16f, 50f, 140f, 26f), guard.HasBlockWindow ? "Bloqueo" : "Guardia");
             if (currentHealth == 0)
             {
                 GUI.Box(new Rect((Screen.width - 280f) * 0.5f, (Screen.height - 62f) * 0.5f, 280f, 62f),

@@ -67,7 +67,12 @@ namespace ActionRpg
             if (!grounded && dodge != null && dodge.IsTraveling)
                 FinishDodgeAtLedge();
 
-            bool jumping = grounded && (dodge == null || !dodge.IsTraveling) && input.JumpPressedThisFrame();
+            if (guard != null && (!guard.SkillUnlocked || !grounded))
+                guard.Stop();
+
+            bool blocking = guard != null && guard.IsGuarding;
+            bool jumping = grounded && !blocking && (dodge == null || !dodge.IsTraveling) &&
+                input.JumpPressedThisFrame();
             PracticeTarget locked = targetLock != null ? targetLock.CurrentTarget : null;
             Vector3? lockDirection = targetLock != null ? targetLock.PlanarDirection : null;
             Vector3 forward = lockDirection ?? GetCameraForward();
@@ -77,16 +82,12 @@ namespace ActionRpg
             bool hasMoveInput = direction.sqrMagnitude > 0f;
 
             bool directed = direction.sqrMagnitude > 0.0001f;
-            bool holdingDefense = guard != null && input.DefenseIsHeld();
-            if (guard != null && (!guard.SkillUnlocked || !grounded || jumping || directed || !holdingDefense))
-                guard.Stop();
-
-            if (grounded && !jumping && input.DodgePressedThisFrame() &&
+            if (grounded && !jumping && !blocking && input.DodgePressedThisFrame() &&
                 (groundAttack == null || !groundAttack.IsBusy) && (dodge == null || !dodge.IsBusy))
             {
                 if (directed && dodge != null)
                     dodge.StartIfReady(direction, lockDirection ?? direction);
-                else if (!directed && holdingDefense)
+                else if (!directed && guard != null)
                     guard.StartIfUnlocked();
             }
 
@@ -96,7 +97,7 @@ namespace ActionRpg
             float steering = (hasMoveInput ? acceleration : braking) * deltaTime;
             Vector3 planarDisplacement = Vector3.zero;
             bool dodging = dodge != null && dodge.TryGetDisplacement(out planarDisplacement);
-            bool blocking = guard != null && guard.IsBlocking;
+            blocking = guard != null && guard.IsGuarding;
             if (dodging || blocking)
             {
                 orbitTarget = null;
@@ -114,7 +115,7 @@ namespace ActionRpg
             }
 
             Vector3 facingDirection = lockDirection ?? (dodging ? dodge.Facing : direction);
-            if (facingDirection.sqrMagnitude > 0f)
+            if (!blocking && facingDirection.sqrMagnitude > 0f)
             {
                 float turnSpeed = grounded ? groundTurnSpeed : airTurnSpeed;
                 Quaternion facing = Quaternion.LookRotation(facingDirection, Vector3.up);

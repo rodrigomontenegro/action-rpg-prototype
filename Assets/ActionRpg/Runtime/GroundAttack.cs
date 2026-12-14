@@ -55,7 +55,7 @@ namespace ActionRpg
             // Movement has already run, so a jump on this frame takes precedence over attack startup.
             double now = Time.timeAsDouble;
             if (!impactPending && now >= readyAt && controller.enabled && controller.isGrounded &&
-                (dodge == null || !dodge.IsBusy) && (guard == null || !guard.IsBlocking) &&
+                (dodge == null || !dodge.IsBusy) && (guard == null || !guard.IsGuarding) &&
                 input.AttackPressedThisFrame())
             {
                 attackHeading = GetFacing();
