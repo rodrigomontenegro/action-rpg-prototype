@@ -27,6 +27,8 @@ namespace ActionRpg
         private LocomotionInput input;
         private TargetLock targetLock;
         private Vector3 planarVelocity;
+        private PracticeTarget orbitTarget;
+        private Vector2 orbitVelocity;
         private float verticalSpeed;
 
         public Transform MovementCamera
@@ -45,6 +47,7 @@ namespace ActionRpg
         private void OnEnable()
         {
             planarVelocity = Vector3.zero;
+            orbitTarget = null;
             verticalSpeed = 0f;
         }
 
@@ -56,6 +59,7 @@ namespace ActionRpg
 
             bool grounded = controller.isGrounded && verticalSpeed <= 0f;
             bool jumping = grounded && input.JumpPressedThisFrame();
+            PracticeTarget locked = targetLock != null ? targetLock.CurrentTarget : null;
             Vector3? lockDirection = targetLock != null ? targetLock.PlanarDirection : null;
             Vector3 forward = lockDirection ?? GetCameraForward();
             Vector3 right = Vector3.Cross(Vector3.up, forward);
@@ -66,8 +70,18 @@ namespace ActionRpg
             // Takeoff uses ground steering for this frame. Once airborne, the air rates take over.
             float acceleration = grounded ? groundAcceleration : airAcceleration;
             float braking = grounded ? groundBraking : airBraking;
-            planarVelocity = Vector3.MoveTowards(
-                planarVelocity, direction * maxSpeed, (hasMoveInput ? acceleration : braking) * deltaTime);
+            float steering = (hasMoveInput ? acceleration : braking) * deltaTime;
+            Vector3 planarDisplacement;
+            if (locked != null && lockDirection.HasValue)
+            {
+                planarDisplacement = GetOrbitDisplacement(locked, move, forward, right, steering, deltaTime);
+            }
+            else
+            {
+                orbitTarget = null;
+                planarVelocity = Vector3.MoveTowards(planarVelocity, direction * maxSpeed, steering);
+                planarDisplacement = planarVelocity * deltaTime;
+            }
 
             Vector3 facingDirection = lockDirection ?? direction;
             if (facingDirection.sqrMagnitude > 0f)
@@ -93,12 +107,36 @@ namespace ActionRpg
                 verticalDisplacement = (initialSpeed + verticalSpeed) * 0.5f * deltaTime;
             }
 
-            Vector3 displacement = planarVelocity * deltaTime + Vector3.up * verticalDisplacement;
+            Vector3 displacement = planarDisplacement + Vector3.up * verticalDisplacement;
             CollisionFlags collisions = controller.Move(displacement);
             if ((collisions & CollisionFlags.Above) != 0 && verticalSpeed > 0f)
                 verticalSpeed = 0f;
             if ((collisions & CollisionFlags.Below) != 0 && verticalSpeed <= 0f)
                 verticalSpeed = -groundContactSpeed;
+        }
+
+        private Vector3 GetOrbitDisplacement(PracticeTarget locked, Vector2 move, Vector3 forward, Vector3 right,
+            float steering, float deltaTime)
+        {
+            if (orbitTarget != locked)
+            {
+                orbitTarget = locked;
+                orbitVelocity = new Vector2(Vector3.Dot(planarVelocity, right), Vector3.Dot(planarVelocity, forward));
+            }
+
+            orbitVelocity = Vector2.MoveTowards(orbitVelocity, move * maxSpeed, steering);
+            float radius = Vector3.Dot(locked.AimPoint - transform.position, forward);
+            float nextRadius = Mathf.Max(0.01f, radius - orbitVelocity.y * deltaTime);
+            float averageRadius = (radius + nextRadius) * 0.5f;
+            float angle = orbitVelocity.x * deltaTime / averageRadius;
+
+            // Use the arc endpoint. Integrating a straight tangent each frame increases the radius.
+            float sin = Mathf.Sin(angle);
+            float cos = Mathf.Cos(angle);
+            Vector3 radial = right * sin - forward * cos;
+            Vector3 tangent = right * cos + forward * sin;
+            planarVelocity = tangent * orbitVelocity.x - radial * orbitVelocity.y;
+            return radial * nextRadius + forward * radius;
         }
 
         private Vector3 GetCameraForward()

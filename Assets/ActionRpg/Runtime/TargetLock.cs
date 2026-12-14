@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ActionRpg
 {
-    [DefaultExecutionOrder(-20)]
+    [DefaultExecutionOrder(10)]
     [DisallowMultipleComponent]
     [RequireComponent(typeof(LocomotionInput))]
     public sealed class TargetLock : MonoBehaviour
@@ -18,6 +18,7 @@ namespace ActionRpg
         private readonly RaycastHit[] sightHits = new RaycastHit[16];
         private LocomotionInput input;
         private PracticeTarget selected;
+        private PracticeTarget preview;
         private double? occludedSince;
 
         public Camera View
@@ -51,6 +52,7 @@ namespace ActionRpg
         private void OnDisable()
         {
             ClearTarget();
+            preview = null;
         }
 
         private void Update()
@@ -58,13 +60,28 @@ namespace ActionRpg
             if (view == null || !Application.isFocused || Time.deltaTime <= 0f || !input.LockOnPressedThisFrame())
                 return;
 
-            bool wasLocked = CurrentTarget != null;
-            ClearTarget();
-            if (!wasLocked)
-                selected = FindTarget();
+            if (CurrentTarget != null)
+            {
+                ClearTarget();
+                return;
+            }
+
+            // Use the candidate shown in the previous render, even if the camera has just turned.
+            if (TryGetSelectableViewport(preview, out _))
+            {
+                selected = preview;
+                occludedSince = null;
+            }
         }
 
         private void LateUpdate()
+        {
+            ValidateTarget();
+            // Sample the final camera pose before drawing the marker for the next press.
+            preview = CurrentTarget == null && view != null ? FindTarget() : null;
+        }
+
+        private void ValidateTarget()
         {
             PracticeTarget target = CurrentTarget;
             if (target == null || !IsInRange(target))
@@ -96,17 +113,9 @@ namespace ActionRpg
             PracticeTarget bestTarget = null;
             float bestScreenDistance = float.PositiveInfinity;
             float bestWorldDistance = float.PositiveInfinity;
-            foreach (PracticeTarget candidate in FindObjectsByType<PracticeTarget>())
+            foreach (PracticeTarget candidate in PracticeTarget.ActiveTargets)
             {
-                if (candidate.gameObject.scene != gameObject.scene || !candidate.IsAlive || !IsInRange(candidate))
-                    continue;
-
-                Vector3 viewport = view.WorldToViewportPoint(candidate.AimPoint);
-                if (viewport.z <= view.nearClipPlane || viewport.x < 0f || viewport.x > 1f ||
-                    viewport.y < 0f || viewport.y > 1f)
-                    continue;
-
-                if (!HasLineOfSight(SightOrigin, candidate) || !HasLineOfSight(view.transform.position, candidate))
+                if (!TryGetSelectableViewport(candidate, out Vector3 viewport))
                     continue;
 
                 Vector2 offset = new Vector2((viewport.x - 0.5f) * view.aspect, viewport.y - 0.5f);
@@ -122,6 +131,21 @@ namespace ActionRpg
             }
 
             return bestTarget;
+        }
+
+        private bool TryGetSelectableViewport(PracticeTarget candidate, out Vector3 viewport)
+        {
+            viewport = Vector3.zero;
+            if (candidate == null || !candidate.IsAlive || candidate.gameObject.scene != gameObject.scene ||
+                !IsInRange(candidate))
+                return false;
+
+            viewport = view.WorldToViewportPoint(candidate.AimPoint);
+            if (viewport.z <= view.nearClipPlane || viewport.x < 0f || viewport.x > 1f ||
+                viewport.y < 0f || viewport.y > 1f)
+                return false;
+
+            return HasLineOfSight(SightOrigin, candidate) && HasLineOfSight(view.transform.position, candidate);
         }
 
         private bool IsInRange(PracticeTarget target)
@@ -158,8 +182,9 @@ namespace ActionRpg
 
         private void OnGUI()
         {
-            PracticeTarget target = CurrentTarget;
-            if (Event.current.type != EventType.Repaint || view == null || target == null)
+            PracticeTarget locked = CurrentTarget;
+            PracticeTarget target = locked != null ? locked : preview;
+            if (Event.current.type != EventType.Repaint || view == null || target == null || !target.IsAlive)
                 return;
 
             Vector3 screenPoint = view.WorldToScreenPoint(target.AimPoint + Vector3.up * markerOffset);
@@ -175,7 +200,7 @@ namespace ActionRpg
             Color previousColor = GUI.color;
             GUI.color = Color.black;
             DrawFrame(marker, 4f);
-            GUI.color = new Color(1f, 0.8f, 0.2f);
+            GUI.color = locked != null ? new Color(0.2f, 0.65f, 1f) : new Color(1f, 0.8f, 0.2f);
             DrawFrame(new Rect(marker.x + 1f, marker.y + 1f, marker.width - 2f, marker.height - 2f), 2f);
             GUI.color = previousColor;
         }
