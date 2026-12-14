@@ -3,7 +3,7 @@
 ## Prueba en Unity
 
 1. Abrí el proyecto con Unity **6000.6.11f1**. Usa URP 17.6.0 e Input System 1.20.1, ya fijados en el proyecto.
-2. Guardá o descartá los cambios pendientes en escenas abiertas. Ejecutá **Tools → Action RPG → Create Locomotion Sandbox**. El comando guarda y abre `Assets/Scenes/LocomotionSandbox.unity`. Cada repetición elige un nombre libre y genera la misma disposición. Unity crea el `.meta` de cada escena generada.
+2. Guardá o descartá los cambios pendientes en escenas abiertas. Ejecutá **Tools → Action RPG → Create Locomotion Sandbox**. El comando abre el sandbox como única escena y lo guarda en `Assets/Scenes/LocomotionSandbox.unity`. Cada repetición elige un nombre libre y genera la misma disposición. Unity crea el `.meta` de cada escena generada.
 3. Entrá en **Play** y enfocá la vista **Game**. Movete con **WASD**, las **flechas** o el **stick izquierdo**. Saltá con **Espacio** o el **botón sur** del mando (A en Xbox, Cruz en PlayStation).
 4. Probá diagonales con teclado y recorridos con el stick a media y máxima inclinación. Hacia adelante deberías avanzar sobre el suelo en la dirección de la cámara. Soltá el control para sentir el frenado. Observá el marcador frontal al invertir el rumbo.
 5. Saltá desde el suelo y cambiá de dirección en el aire. Soltá el movimiento durante otro salto para comprobar la inercia. Mantené el botón de salto al aterrizar para comprobar que hace falta otra pulsación. Probá la rampa, las plataformas, el muro y el salto bajo la viga. Si caés fuera del suelo, salí de **Play** y volvé a entrar.

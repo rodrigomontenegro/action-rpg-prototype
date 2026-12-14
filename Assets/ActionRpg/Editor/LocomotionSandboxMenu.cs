@@ -39,28 +39,16 @@ namespace ActionRpg.Editor
             }
 
             string path = AssetDatabase.GenerateUniqueAssetPath(ScenePath);
-            Scene previousScene = SceneManager.GetActiveScene();
-            Scene sandbox = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            Scene sandbox = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            if (!sandbox.IsValid())
+                return;
 
-            try
-            {
-                if (!SceneManager.SetActiveScene(sandbox))
-                    throw new InvalidOperationException("Could not activate the sandbox scene.");
+            CreateTerrain();
+            CreatePlayerAndCamera(actions);
+            CreateLight();
 
-                CreateTerrain();
-                CreatePlayerAndCamera(actions);
-                CreateLight();
-
-                if (!EditorSceneManager.SaveScene(sandbox, path))
-                    throw new InvalidOperationException($"Could not save the sandbox scene at {path}.");
-            }
-            finally
-            {
-                SceneManager.SetActiveScene(previousScene);
-                EditorSceneManager.CloseScene(sandbox, removeScene: true);
-            }
-
-            EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+            if (!EditorSceneManager.SaveScene(sandbox, path))
+                throw new InvalidOperationException($"Could not save the sandbox scene at {path}.");
         }
 
         private static void CreateTerrain()
