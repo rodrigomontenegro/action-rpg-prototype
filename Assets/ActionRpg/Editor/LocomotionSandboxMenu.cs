@@ -79,19 +79,24 @@ namespace ActionRpg.Editor
             CreatePracticeTarget("Target Left", targets, new Vector3(-0.65f, 0f, -4f));
             CreatePracticeTarget("Target Right", targets, new Vector3(0.65f, 0f, -4f));
 
-            GameObject marker = CreateBox("Attack Position", targets, new Vector3(0f, 0.01f, -2.25f),
+            CreateVisualBox("Attack Position", targets, new Vector3(0f, 0.01f, -2.25f),
                 new Vector3(0.7f, 0.02f, 0.45f));
-            UnityEngine.Object.DestroyImmediate(marker.GetComponent<Collider>());
+
+            PracticeTarget comboTarget = CreatePracticeTarget("Combo Target", targets, new Vector3(-4.5f, 0f, -5.8f));
+            comboTarget.MaxHealth = 8;
+            comboTarget.IdleColor = new Color(0.12f, 0.7f, 0.49f);
+            CreateVisualBox("Combo Position", targets, new Vector3(-4.5f, 0.01f, -4f),
+                new Vector3(0.7f, 0.02f, 0.45f));
         }
 
-        private static void CreatePracticeTarget(string name, Transform parent, Vector3 position)
+        private static PracticeTarget CreatePracticeTarget(string name, Transform parent, Vector3 position)
         {
             Transform target = new GameObject(name).transform;
             target.SetParent(parent, worldPositionStays: false);
             target.localPosition = position;
             CreateBox("Body", target, new Vector3(0f, 0.55f, 0f), new Vector3(0.65f, 1.1f, 0.55f));
             CreateBox("Cap", target, new Vector3(0f, 1.275f, 0f), new Vector3(0.45f, 0.35f, 0.45f));
-            target.gameObject.AddComponent<PracticeTarget>();
+            return target.gameObject.AddComponent<PracticeTarget>();
         }
 
         private static void CreatePracticeEncounter(PlayerHealth player)
@@ -126,7 +131,7 @@ namespace ActionRpg.Editor
             GameObject player = new GameObject("Player");
             player.transform.position = new Vector3(0f, 0.04f, 0f);
             CharacterMotor motor = player.AddComponent<CharacterMotor>();
-            player.AddComponent<GroundAttack>();
+            player.AddComponent<GroundAttack>().ShowComboStatus = true;
             player.AddComponent<GroundDodge>();
             GroundGuard guard = player.AddComponent<GroundGuard>();
             guard.SkillUnlocked = true;
