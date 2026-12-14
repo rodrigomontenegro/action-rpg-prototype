@@ -2,6 +2,8 @@
 
 ## Prueba en Unity
 
+El generador actual usa la [cámara orbital del Milestone 02](OrbitCameraSandbox.md). Si ya tenés un sandbox con la cámara fija, generá uno nuevo para probarla.
+
 1. Abrí el proyecto con Unity **6000.6.11f1**. Usa URP 17.6.0 e Input System 1.20.1, ya fijados en el proyecto.
 2. Guardá o descartá los cambios pendientes en escenas abiertas. Ejecutá **Tools → Action RPG → Create Locomotion Sandbox**. El comando abre el sandbox como única escena y lo guarda en `Assets/Scenes/LocomotionSandbox.unity`. Cada repetición elige un nombre libre y genera la misma disposición. Unity crea el `.meta` de cada escena generada.
 3. Entrá en **Play** y enfocá la vista **Game**. Movete con **WASD**, las **flechas** o el **stick izquierdo**. Saltá con **Espacio** o el **botón sur** del mando (A en Xbox, Cruz en PlayStation).
@@ -25,15 +27,15 @@ Usamos 1 unidad de Unity como 1 metro.
 | Character Motor | Air Acceleration | 15 m/s² | Cambio de velocidad hacia la entrada en el aire. |
 | Character Motor | Air Braking | 1,5 m/s² | Pérdida de velocidad en el aire al soltar la entrada. |
 | Character Motor | Air Turn Speed | 540 °/s | Giro máximo en el aire. |
-| Follow Camera | Focus Height | 1,2 m | Altura del punto de mira respecto al origen del jugador. |
-| Follow Camera | World Offset | (5, 6, −8) m | Posición de la cámara respecto al punto de mira, en ejes del mundo. |
-| Follow Camera | Follow Sharpness | 10 s⁻¹ | Rapidez del seguimiento exponencial. Con 0, la cámara queda en su posición inicial. |
+| Follow Camera (fija) | Focus Height | 1,2 m | Altura del punto de mira respecto al origen del jugador. |
+| Follow Camera (fija) | World Offset | (5, 6, −8) m | Posición de la cámara respecto al punto de mira, en ejes del mundo. |
+| Follow Camera (fija) | Follow Sharpness | 10 s⁻¹ | Rapidez del seguimiento exponencial. Con 0, la cámara queda en su posición inicial. |
 
 El `CharacterController` del sandbox tiene altura de 2 m, radio de 0,45 m, centro a 1 m del origen, `Skin Width` de 0,045 m, `Step Offset` de 0,3 m, pendiente máxima de 45° y `Min Move Distance` de 0 m.
 
 ## Decisiones
 
-- `Assets/ActionRpg/Runtime/LocomotionInput.cs` clona el mapa `Player` del asset existente por grupo de bindings y activa solo `Move` y `Jump`. Gana el vector de mayor magnitud, con prioridad al teclado en empate. Cualquiera de los dos dispositivos puede iniciar el salto. Para reutilizar el lector, asigná `Assets/InputSystem_Actions.inputactions` en **Actions**.
+- `Assets/ActionRpg/Runtime/LocomotionInput.cs` clona el mapa `Player` del asset existente por grupo de bindings y activa `Move`, `Jump` y, si está disponible, `Look` para la cámara orbital. En movimiento gana el vector de mayor magnitud, con prioridad al teclado en empate. Cualquiera de los dos dispositivos puede iniciar el salto. Para reutilizar el lector, asigná `Assets/InputSystem_Actions.inputactions` en **Actions**.
 - `CharacterMotor` aplica el movimiento y la gravedad con una llamada a `CharacterController.Move` por actualización. Proyecta la orientación de **Movement Camera** sobre el suelo y conserva la magnitud de la entrada. Si el campo está vacío, usa los ejes del mundo. En el aire permite corregir el rumbo y conserva parte de la velocidad al soltar el control. El salto requiere contacto con el suelo.
 - `FollowCamera` sigue **Target** en `LateUpdate`. El motor sólo necesita la referencia a un `Transform` para el movimiento relativo a cámara, así que se puede conectar otra cámara desde el Inspector.
 - `Assets/ActionRpg/Editor/LocomotionSandboxMenu.cs` genera primitivas, una luz, el jugador y las referencias de cámara en una escena nueva. Guarda únicamente esa escena y abre el resultado. La configuración de compilación y `SampleScene` quedan intactas.

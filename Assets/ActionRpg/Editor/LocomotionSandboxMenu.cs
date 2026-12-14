@@ -32,9 +32,10 @@ namespace ActionRpg.Editor
 
             InputActionAsset actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ActionsPath);
             InputActionMap playerActions = actions != null ? actions.FindActionMap("Player") : null;
-            if (playerActions?.FindAction("Move") == null || playerActions.FindAction("Jump") == null)
+            if (playerActions?.FindAction("Move") == null || playerActions.FindAction("Jump") == null ||
+                playerActions.FindAction("Look") == null)
             {
-                Debug.LogError($"Missing Player/Move or Player/Jump in {ActionsPath}.");
+                Debug.LogError($"The sandbox requires Player/Move, Player/Jump and Player/Look in {ActionsPath}.");
                 return;
             }
 
@@ -73,7 +74,8 @@ namespace ActionRpg.Editor
             GameObject player = new GameObject("Player");
             player.transform.position = new Vector3(0f, 0.04f, 0f);
             CharacterMotor motor = player.AddComponent<CharacterMotor>();
-            player.GetComponent<LocomotionInput>().Actions = actions;
+            LocomotionInput input = player.GetComponent<LocomotionInput>();
+            input.Actions = actions;
 
             CharacterController controller = player.GetComponent<CharacterController>();
             controller.height = 2f;
@@ -93,12 +95,14 @@ namespace ActionRpg.Editor
                 new Vector3(0f, 1.25f, 0.45f), new Vector3(0.3f, 0.2f, 0.25f));
             UnityEngine.Object.DestroyImmediate(marker.GetComponent<Collider>());
 
-            GameObject cameraObject = new GameObject("Follow Camera");
+            GameObject cameraObject = new GameObject("Orbit Camera");
             cameraObject.tag = "MainCamera";
             cameraObject.AddComponent<AudioListener>();
-            FollowCamera follow = cameraObject.AddComponent<FollowCamera>();
-            follow.Target = player.transform;
-            follow.SnapToTarget();
+            OrbitCamera orbit = cameraObject.AddComponent<OrbitCamera>();
+            cameraObject.GetComponent<Camera>().nearClipPlane = 0.1f;
+            orbit.Target = player.transform;
+            orbit.Input = input;
+            orbit.SnapToTarget();
             motor.MovementCamera = cameraObject.transform;
         }
 
