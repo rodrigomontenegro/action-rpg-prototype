@@ -1,0 +1,32 @@
+# Carpetas generadas por Unity y salidas de compilación en la raíz
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Bb]uild/
+/[Bb]uilds/
+
+# Cachés locales
+/[Cc]ache/
+/[Cc]aches/
+/.cache/
+/.gradle/
+
+# Archivos de solución, proyectos generados y datos locales del IDE
+/.vs/
+/.idea/
+/.vscode/extensions.json
+/.vscode/launch.json
+/.vscode/settings.json
+/*.sln
+/*.slnx
+/*.csproj
+/*.unityproj
+/*.suo
+/*.user
+/*.userprefs
+/*.sln.docstates
+/*.pidb
+
+# Assets, Packages, ProjectSettings y sus archivos .meta se versionan.
