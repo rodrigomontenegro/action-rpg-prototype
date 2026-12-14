@@ -18,6 +18,25 @@ namespace ActionRpg
         [SerializeField, Min(0.01f)] private float height = 1.4f;
         [SerializeField] private float centerHeight = 1f;
 
+        [Header("Combo")]
+        [SerializeField, Min(0f)] private float secondWindup = 0.13f;
+        [SerializeField, Min(0f)] private float secondRecovery = 0.30f;
+        [SerializeField, Min(1)] private int secondDamage = 1;
+        [SerializeField, Min(0f)] private float finisherWindup = 0.21f;
+        [SerializeField, Min(0f)] private float finisherRecovery = 0.48f;
+        [SerializeField, Min(1)] private int finisherDamage = 2;
+        [SerializeField, Min(0f)] private float linkWindow = 0.22f;
+        [SerializeField, Min(0f)] private float linkDelay = 0.12f;
+        [SerializeField] private bool showComboStatus;
+
+        private enum Strike
+        {
+            None,
+            First,
+            Second,
+            Finisher
+        }
+
         private readonly Collider[] overlapBuffer = new Collider[16];
         private readonly HashSet<PracticeTarget> hitTargets = new HashSet<PracticeTarget>();
         private CharacterController controller;
@@ -25,12 +44,26 @@ namespace ActionRpg
         private TargetLock targetLock;
         private GroundDodge dodge;
         private GroundGuard guard;
+        private Strike strike;
         private Quaternion attackHeading;
         private bool impactPending;
+        private bool canLink;
+        private bool nextStrikeQueued;
+        private int strikeDamage;
+        private float strikeRecovery;
         private double impactAt;
         private double readyAt;
+        private double linkReadyAt;
+        private double linkClosesAt;
 
-        internal bool IsBusy => isActiveAndEnabled && (impactPending || Time.timeAsDouble < readyAt);
+        internal bool IsBusy => isActiveAndEnabled &&
+            (impactPending || nextStrikeQueued || Time.timeAsDouble < readyAt);
+
+        public bool ShowComboStatus
+        {
+            get => showComboStatus;
+            set => showComboStatus = value;
+        }
 
         private void Awake()
         {
@@ -43,7 +76,10 @@ namespace ActionRpg
 
         private void OnEnable()
         {
+            strike = Strike.None;
             impactPending = false;
+            canLink = false;
+            nextStrikeQueued = false;
             readyAt = 0d;
         }
 
@@ -54,20 +90,67 @@ namespace ActionRpg
 
             // Movement has already run, so a jump on this frame takes precedence over attack startup.
             double now = Time.timeAsDouble;
-            if (!impactPending && now >= readyAt && controller.enabled && controller.isGrounded &&
-                (dodge == null || !dodge.IsBusy) && (guard == null || !guard.IsGuarding) &&
-                input.AttackPressedThisFrame())
+            bool pressed = input.AttackPressedThisFrame();
+            bool canAttack = controller.enabled && controller.isGrounded &&
+                (dodge == null || !dodge.IsBusy) && (guard == null || !guard.IsGuarding);
+
+            if (!IsBusy)
             {
-                attackHeading = GetFacing();
-                impactAt = now + windup;
-                impactPending = true;
+                strike = Strike.None;
+                if (pressed && canAttack)
+                    StartStrike(Strike.First, now);
+                return;
             }
 
-            if (!impactPending || now < impactAt)
+            if (!canAttack)
+            {
+                canLink = false;
+                nextStrikeQueued = false;
+            }
+
+            if (impactPending)
+            {
+                if (now < impactAt)
+                    return;
+                ResolveImpact(now);
+            }
+
+            if (!canLink)
                 return;
 
+            if (pressed && now < linkClosesAt)
+                nextStrikeQueued = true;
+
+            if (nextStrikeQueued && now >= linkReadyAt)
+                StartStrike(strike == Strike.First ? Strike.Second : Strike.Finisher, now);
+        }
+
+        private void StartStrike(Strike nextStrike, double now)
+        {
+            strike = nextStrike;
+            attackHeading = GetFacing();
+            canLink = strike != Strike.Finisher;
+            nextStrikeQueued = false;
+            float anticipation;
+            (anticipation, strikeRecovery, strikeDamage) = strike switch
+            {
+                Strike.Second => (secondWindup, secondRecovery, secondDamage),
+                Strike.Finisher => (finisherWindup, finisherRecovery, finisherDamage),
+                _ => (windup, recovery, damage)
+            };
+            impactAt = now + anticipation;
+            impactPending = true;
+            if (impactAt <= now)
+                ResolveImpact(now);
+        }
+
+        private void ResolveImpact(double now)
+        {
             impactPending = false;
-            readyAt = now + recovery;
+            readyAt = now + strikeRecovery;
+            float window = Mathf.Min(linkWindow, strikeRecovery);
+            linkClosesAt = now + window;
+            linkReadyAt = now + Mathf.Min(linkDelay, window);
             ApplyImpact();
         }
 
@@ -90,7 +173,7 @@ namespace ActionRpg
             {
                 PracticeTarget target = overlaps[i].GetComponentInParent<PracticeTarget>();
                 if (target != null && hitTargets.Add(target))
-                    target.TakeHit(damage);
+                    target.TakeHit(strikeDamage);
             }
         }
 
@@ -114,8 +197,7 @@ namespace ActionRpg
 
         private void OnDrawGizmosSelected()
         {
-            bool attacking = Application.isPlaying && isActiveAndEnabled &&
-                (impactPending || Time.timeAsDouble < readyAt);
+            bool attacking = Application.isPlaying && IsBusy;
             Quaternion heading = attacking ? attackHeading : GetFacing();
 
             Matrix4x4 previousMatrix = Gizmos.matrix;
@@ -125,6 +207,22 @@ namespace ActionRpg
             Gizmos.DrawWireCube(Vector3.zero, GetHitSize());
             Gizmos.matrix = previousMatrix;
             Gizmos.color = previousColor;
+        }
+
+        private void OnGUI()
+        {
+            if (Event.current.type != EventType.Repaint || !showComboStatus || !IsBusy)
+                return;
+
+            string phase = "Recuperación";
+            if (impactPending)
+                phase = "Anticipación";
+            else if (nextStrikeQueued)
+                phase = "Enlace preparado";
+            else if (canLink && Time.timeAsDouble < linkClosesAt)
+                phase = "Enlace abierto";
+
+            GUI.Box(new Rect(16f, 82f, 244f, 30f), $"Golpe {(int)strike}/3 · {phase}");
         }
     }
 }

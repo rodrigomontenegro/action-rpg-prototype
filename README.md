@@ -24,3 +24,7 @@ Encuentro con ataque anunciado, ventana de recuperación y vida del jugador. [Ch
 ## Milestone 06 · Esquiva de suelo
 
 Desplazamiento direccional con recuperación y una ventana de invulnerabilidad. [Checklist en Unity y parámetros](Docs/GroundDodgeSandbox.md).
+
+## Milestone 07 · Combo básico de suelo
+
+Dos golpes rápidos y un remate, con una pulsación de enlace en reserva. [Checklist en Unity y parámetros](Docs/GroundComboSandbox.md).

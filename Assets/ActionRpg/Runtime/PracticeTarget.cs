@@ -26,6 +26,12 @@ namespace ActionRpg
         internal static IReadOnlyList<PracticeTarget> ActiveTargets => activeTargets;
         public bool IsAlive => isActiveAndEnabled && currentHealth > 0;
         public Vector3 AimPoint => transform.position + Vector3.up * aimHeight;
+        public int MaxHealth
+        {
+            get => maxHealth;
+            set => maxHealth = Mathf.Max(1, value);
+        }
+
         public Color IdleColor
         {
             get => idleColor;
