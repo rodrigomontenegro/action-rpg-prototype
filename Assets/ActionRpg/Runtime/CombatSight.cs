@@ -6,7 +6,8 @@ namespace ActionRpg
     {
         private readonly RaycastHit[] hitBuffer = new RaycastHit[16];
 
-        public bool IsClear(Vector3 origin, Vector3 destination, Transform observer, Transform target, LayerMask layers)
+        public bool IsClear(Vector3 origin, Vector3 destination, Transform observer, Transform target,
+            LayerMask layers, bool ignorePracticeTargets = false)
         {
             Vector3 offset = destination - origin;
             float length = offset.magnitude;
@@ -26,8 +27,12 @@ namespace ActionRpg
             for (int i = 0; i < count; i++)
             {
                 Collider hit = hits[i].collider;
-                if (hit != null && !hit.transform.IsChildOf(observer) && !hit.transform.IsChildOf(target))
-                    return false;
+                if (hit == null || hit.transform.IsChildOf(observer) || hit.transform.IsChildOf(target))
+                    continue;
+                if (ignorePracticeTargets && hit.GetComponentInParent<PracticeTarget>() != null)
+                    continue;
+
+                return false;
             }
 
             return true;

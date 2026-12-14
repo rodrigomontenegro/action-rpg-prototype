@@ -12,6 +12,7 @@ namespace ActionRpg
         [SerializeField, Min(0f)] private float occlusionGrace = 0.35f;
         [SerializeField, Min(0f)] private float sightHeight = 1.2f;
         [SerializeField] private LayerMask obstructionLayers = Physics.DefaultRaycastLayers;
+        [SerializeField, Min(0f)] private float coverSampleOffset = 0.25f;
         [SerializeField, Min(0f)] private float markerOffset = 0.65f;
         [SerializeField, Min(8f)] private float markerSize = 24f;
 
@@ -188,7 +189,25 @@ namespace ActionRpg
 
         private bool HasLineOfSight(Vector3 origin, PracticeTarget target)
         {
-            return sight.IsClear(origin, target.AimPoint, transform, target.transform, obstructionLayers);
+            Vector3 center = target.AimPoint;
+            if (IsSampleVisible(origin, center, target))
+                return true;
+            if (coverSampleOffset <= 0f)
+                return false;
+
+            // A narrow obstruction can hide the center while leaving the target visible around it.
+            Vector3 side = Vector3.Cross(Vector3.up, center - origin).normalized * coverSampleOffset;
+            Vector3 up = Vector3.up * coverSampleOffset;
+            return IsSampleVisible(origin, center + side, target) ||
+                IsSampleVisible(origin, center - side, target) ||
+                IsSampleVisible(origin, center + up, target) ||
+                IsSampleVisible(origin, center - up, target);
+        }
+
+        private bool IsSampleVisible(Vector3 origin, Vector3 sample, PracticeTarget target)
+        {
+            return sight.IsClear(origin, sample, transform, target.transform, obstructionLayers,
+                ignorePracticeTargets: true);
         }
 
         private Rect GetMarkerRect(PracticeTarget target)
