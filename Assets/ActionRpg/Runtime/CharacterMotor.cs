@@ -26,6 +26,8 @@ namespace ActionRpg
         private CharacterController controller;
         private LocomotionInput input;
         private TargetLock targetLock;
+        private GroundAttack groundAttack;
+        private GroundDodge dodge;
         private Vector3 planarVelocity;
         private PracticeTarget orbitTarget;
         private Vector2 orbitVelocity;
@@ -42,6 +44,8 @@ namespace ActionRpg
             controller = GetComponent<CharacterController>();
             input = GetComponent<LocomotionInput>();
             targetLock = GetComponent<TargetLock>();
+            groundAttack = GetComponent<GroundAttack>();
+            dodge = GetComponent<GroundDodge>();
         }
 
         private void OnEnable()
@@ -58,7 +62,10 @@ namespace ActionRpg
                 return;
 
             bool grounded = controller.isGrounded && verticalSpeed <= 0f;
-            bool jumping = grounded && input.JumpPressedThisFrame();
+            if (!grounded && dodge != null && dodge.IsTraveling)
+                FinishDodgeAtLedge();
+
+            bool jumping = grounded && (dodge == null || !dodge.IsTraveling) && input.JumpPressedThisFrame();
             PracticeTarget locked = targetLock != null ? targetLock.CurrentTarget : null;
             Vector3? lockDirection = targetLock != null ? targetLock.PlanarDirection : null;
             Vector3 forward = lockDirection ?? GetCameraForward();
@@ -67,12 +74,26 @@ namespace ActionRpg
             Vector3 direction = right * move.x + forward * move.y;
             bool hasMoveInput = direction.sqrMagnitude > 0f;
 
+            if (grounded && !jumping && dodge != null && input.DodgePressedThisFrame() &&
+                (groundAttack == null || !groundAttack.IsBusy))
+            {
+                bool directed = direction.sqrMagnitude > 0.0001f;
+                Vector3 facing = lockDirection ?? (directed ? direction : transform.forward);
+                dodge.StartIfReady(directed ? direction : -transform.forward, facing);
+            }
+
             // Takeoff uses ground steering for this frame. Once airborne, the air rates take over.
             float acceleration = grounded ? groundAcceleration : airAcceleration;
             float braking = grounded ? groundBraking : airBraking;
             float steering = (hasMoveInput ? acceleration : braking) * deltaTime;
-            Vector3 planarDisplacement;
-            if (locked != null && lockDirection.HasValue)
+            Vector3 planarDisplacement = Vector3.zero;
+            bool dodging = dodge != null && dodge.TryGetDisplacement(out planarDisplacement);
+            if (dodging)
+            {
+                orbitTarget = null;
+                planarVelocity = Vector3.zero;
+            }
+            else if (locked != null && lockDirection.HasValue)
             {
                 planarDisplacement = GetOrbitDisplacement(locked, move, forward, right, steering, deltaTime);
             }
@@ -83,7 +104,7 @@ namespace ActionRpg
                 planarDisplacement = planarVelocity * deltaTime;
             }
 
-            Vector3 facingDirection = lockDirection ?? direction;
+            Vector3 facingDirection = lockDirection ?? (dodging ? dodge.Facing : direction);
             if (facingDirection.sqrMagnitude > 0f)
             {
                 float turnSpeed = grounded ? groundTurnSpeed : airTurnSpeed;
@@ -113,6 +134,15 @@ namespace ActionRpg
                 verticalSpeed = 0f;
             if ((collisions & CollisionFlags.Below) != 0 && verticalSpeed <= 0f)
                 verticalSpeed = -groundContactSpeed;
+            if (dodging && !controller.isGrounded)
+                FinishDodgeAtLedge();
+        }
+
+        private void FinishDodgeAtLedge()
+        {
+            planarVelocity = Vector3.ClampMagnitude(dodge.Velocity, maxSpeed);
+            if (dodge.IsTraveling)
+                dodge.FinishAtLedge();
         }
 
         private Vector3 GetOrbitDisplacement(PracticeTarget locked, Vector2 move, Vector3 forward, Vector3 right,
