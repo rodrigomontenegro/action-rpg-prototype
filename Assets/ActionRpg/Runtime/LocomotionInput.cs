@@ -8,8 +8,8 @@ namespace ActionRpg
     {
         [SerializeField] private InputActionAsset actions;
 
-        private (InputAction Move, InputAction Jump) keyboard;
-        private (InputAction Move, InputAction Jump) gamepad;
+        private (InputAction Move, InputAction Jump, InputAction Look) keyboard;
+        private (InputAction Move, InputAction Jump, InputAction Look) gamepad;
 
         public InputActionAsset Actions
         {
@@ -52,15 +52,30 @@ namespace ActionRpg
             return keyboard.Jump?.WasPressedThisFrame() == true || gamepad.Jump?.WasPressedThisFrame() == true;
         }
 
-        private static (InputAction Move, InputAction Jump) EnableDeviceActions(InputActionMap source, string group)
+        public Vector2 ReadMouseLook()
+        {
+            return keyboard.Look?.activeControl?.device is Mouse
+                ? keyboard.Look.ReadValue<Vector2>()
+                : Vector2.zero;
+        }
+
+        public Vector2 ReadGamepadLook()
+        {
+            return gamepad.Look?.ReadValue<Vector2>() ?? Vector2.zero;
+        }
+
+        private static (InputAction Move, InputAction Jump, InputAction Look) EnableDeviceActions(
+            InputActionMap source, string group)
         {
             InputActionMap map = source.Clone();
             map.bindingMask = InputBinding.MaskByGroup(group);
             InputAction move = map.FindAction("Move", throwIfNotFound: true);
             InputAction jump = map.FindAction("Jump", throwIfNotFound: true);
+            InputAction look = map.FindAction("Look");
             move.Enable();
             jump.Enable();
-            return (move, jump);
+            look?.Enable();
+            return (move, jump, look);
         }
 
         private static void DisposeDeviceActions(InputAction move)
