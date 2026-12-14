@@ -33,9 +33,9 @@ namespace ActionRpg.Editor
             InputActionAsset actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ActionsPath);
             InputActionMap playerActions = actions != null ? actions.FindActionMap("Player") : null;
             if (playerActions?.FindAction("Move") == null || playerActions.FindAction("Jump") == null ||
-                playerActions.FindAction("Look") == null)
+                playerActions.FindAction("Look") == null || playerActions.FindAction("Attack") == null)
             {
-                Debug.LogError($"The sandbox requires Player/Move, Player/Jump and Player/Look in {ActionsPath}.");
+                Debug.LogError($"The sandbox requires Player/Move, Jump, Look and Attack in {ActionsPath}.");
                 return;
             }
 
@@ -45,6 +45,7 @@ namespace ActionRpg.Editor
                 return;
 
             CreateTerrain();
+            CreatePracticeTargets();
             CreatePlayerAndCamera(actions);
             CreateLight();
 
@@ -69,11 +70,33 @@ namespace ActionRpg.Editor
             CreateBox("Right beam support", terrain, new Vector3(1.8f, 1.25f, 6f), new Vector3(0.4f, 2.5f, 1.6f));
         }
 
+        private static void CreatePracticeTargets()
+        {
+            Transform targets = new GameObject("Practice Targets").transform;
+            CreatePracticeTarget("Target Left", targets, new Vector3(-0.65f, 0f, -4f));
+            CreatePracticeTarget("Target Right", targets, new Vector3(0.65f, 0f, -4f));
+
+            GameObject marker = CreateBox("Attack Position", targets, new Vector3(0f, 0.01f, -2.25f),
+                new Vector3(0.7f, 0.02f, 0.45f));
+            UnityEngine.Object.DestroyImmediate(marker.GetComponent<Collider>());
+        }
+
+        private static void CreatePracticeTarget(string name, Transform parent, Vector3 position)
+        {
+            Transform target = new GameObject(name).transform;
+            target.SetParent(parent, worldPositionStays: false);
+            target.localPosition = position;
+            CreateBox("Body", target, new Vector3(0f, 0.55f, 0f), new Vector3(0.65f, 1.1f, 0.55f));
+            CreateBox("Cap", target, new Vector3(0f, 1.275f, 0f), new Vector3(0.45f, 0.35f, 0.45f));
+            target.gameObject.AddComponent<PracticeTarget>();
+        }
+
         private static void CreatePlayerAndCamera(InputActionAsset actions)
         {
             GameObject player = new GameObject("Player");
             player.transform.position = new Vector3(0f, 0.04f, 0f);
             CharacterMotor motor = player.AddComponent<CharacterMotor>();
+            player.AddComponent<GroundAttack>();
             LocomotionInput input = player.GetComponent<LocomotionInput>();
             input.Actions = actions;
 
