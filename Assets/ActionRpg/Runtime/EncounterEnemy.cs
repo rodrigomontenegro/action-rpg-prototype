@@ -115,7 +115,7 @@ namespace ActionRpg
             phaseEndsAt = now + recovery;
             SetTelegraph(false);
             if (HasLineOfSight() && PlayerOverlapsStrike())
-                player.TakeHit(damage);
+                player.TakeHit(damage, transform.position);
         }
 
         private Vector3 GetApproachStep(float deltaTime, double now)

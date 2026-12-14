@@ -34,9 +34,9 @@ namespace ActionRpg.Editor
             InputActionMap playerActions = actions != null ? actions.FindActionMap("Player") : null;
             if (playerActions?.FindAction("Move") == null || playerActions.FindAction("Jump") == null ||
                 playerActions.FindAction("Look") == null || playerActions.FindAction("Attack") == null ||
-                playerActions.FindAction("LockOn") == null)
+                playerActions.FindAction("LockOn") == null || playerActions.FindAction("Dodge") == null)
             {
-                Debug.LogError($"The sandbox requires Player/Move, Jump, Look, Attack and LockOn in {ActionsPath}.");
+                Debug.LogError($"The sandbox requires Player/Move, Jump, Look, Attack, LockOn and Dodge in {ActionsPath}.");
                 return;
             }
 
@@ -127,6 +127,14 @@ namespace ActionRpg.Editor
             player.transform.position = new Vector3(0f, 0.04f, 0f);
             CharacterMotor motor = player.AddComponent<CharacterMotor>();
             player.AddComponent<GroundAttack>();
+            player.AddComponent<GroundDodge>();
+            GroundGuard guard = player.AddComponent<GroundGuard>();
+            guard.SkillUnlocked = true;
+            GameObject guardVisual = CreateVisualBox("Guard Visual", player.transform, new Vector3(0f, 1.15f, 0.57f),
+                new Vector3(0.9f, 0.65f, 0.07f));
+            guardVisual.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            guardVisual.SetActive(false);
+            guard.Visual = guardVisual.transform;
             TargetLock targetLock = player.AddComponent<TargetLock>();
             PlayerHealth health = player.AddComponent<PlayerHealth>();
             LocomotionInput input = player.GetComponent<LocomotionInput>();

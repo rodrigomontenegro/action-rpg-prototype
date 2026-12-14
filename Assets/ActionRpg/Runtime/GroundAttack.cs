@@ -23,16 +23,22 @@ namespace ActionRpg
         private CharacterController controller;
         private LocomotionInput input;
         private TargetLock targetLock;
+        private GroundDodge dodge;
+        private GroundGuard guard;
         private Quaternion attackHeading;
         private bool impactPending;
         private double impactAt;
         private double readyAt;
+
+        internal bool IsBusy => isActiveAndEnabled && (impactPending || Time.timeAsDouble < readyAt);
 
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
             input = GetComponent<LocomotionInput>();
             targetLock = GetComponent<TargetLock>();
+            dodge = GetComponent<GroundDodge>();
+            guard = GetComponent<GroundGuard>();
         }
 
         private void OnEnable()
@@ -49,6 +55,7 @@ namespace ActionRpg
             // Movement has already run, so a jump on this frame takes precedence over attack startup.
             double now = Time.timeAsDouble;
             if (!impactPending && now >= readyAt && controller.enabled && controller.isGrounded &&
+                (dodge == null || !dodge.IsBusy) && (guard == null || !guard.IsGuarding) &&
                 input.AttackPressedThisFrame())
             {
                 attackHeading = GetFacing();

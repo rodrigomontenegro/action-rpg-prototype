@@ -20,3 +20,7 @@ Fijación manual con encuadre de combate, desplazamiento lateral y ataque orient
 ## Milestone 05 · Enemigo de práctica
 
 Encuentro con ataque anunciado, ventana de recuperación y vida del jugador. [Checklist en Unity y parámetros](Docs/PracticeEncounterSandbox.md).
+
+## Milestone 06 · Esquiva de suelo
+
+Desplazamiento direccional con recuperación y una ventana de invulnerabilidad. [Checklist en Unity y parámetros](Docs/GroundDodgeSandbox.md).
