@@ -26,6 +26,11 @@ namespace ActionRpg
         internal static IReadOnlyList<PracticeTarget> ActiveTargets => activeTargets;
         public bool IsAlive => isActiveAndEnabled && currentHealth > 0;
         public Vector3 AimPoint => transform.position + Vector3.up * aimHeight;
+        public Color IdleColor
+        {
+            get => idleColor;
+            set => idleColor = value;
+        }
 
         private void Awake()
         {

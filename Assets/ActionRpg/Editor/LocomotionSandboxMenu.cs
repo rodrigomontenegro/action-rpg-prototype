@@ -47,7 +47,8 @@ namespace ActionRpg.Editor
 
             CreateTerrain();
             CreatePracticeTargets();
-            CreatePlayerAndCamera(actions);
+            PlayerHealth player = CreatePlayerAndCamera(actions);
+            CreatePracticeEncounter(player);
             CreateLight();
 
             if (!EditorSceneManager.SaveScene(sandbox, path))
@@ -93,24 +94,45 @@ namespace ActionRpg.Editor
             target.gameObject.AddComponent<PracticeTarget>();
         }
 
-        private static void CreatePlayerAndCamera(InputActionAsset actions)
+        private static void CreatePracticeEncounter(PlayerHealth player)
+        {
+            Transform arena = new GameObject("Practice Encounter").transform;
+            CreateVisualBox("Arena Floor", arena, new Vector3(10f, 0.01f, -8.5f), new Vector3(10f, 0.02f, 10f));
+            CreateBox("Encounter Cover", arena, new Vector3(6f, 1.25f, -8.5f), new Vector3(0.55f, 2.5f, 2.6f));
+
+            GameObject enemy = new GameObject("Practice Enemy");
+            enemy.transform.SetParent(arena, worldPositionStays: false);
+            enemy.transform.localPosition = new Vector3(10.5f, 0.04f, -8.5f);
+            enemy.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
+            CreateVisualBox("Body", enemy.transform, new Vector3(0f, 0.7f, 0f), new Vector3(0.78f, 1.4f, 0.7f));
+            CreateVisualBox("Head", enemy.transform, new Vector3(0f, 1.65f, 0.1f), new Vector3(0.5f, 0.5f, 0.5f));
+            CreateVisualBox("Front", enemy.transform, new Vector3(0f, 1f, 0.38f), new Vector3(0.4f, 0.18f, 0.18f));
+
+            GameObject warning = CreateVisualBox("Strike Warning", enemy.transform, Vector3.zero, Vector3.one);
+            Renderer warningRenderer = warning.GetComponent<Renderer>();
+            warningRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            warningRenderer.receiveShadows = false;
+            warning.SetActive(false);
+
+            EncounterEnemy behavior = enemy.AddComponent<EncounterEnemy>();
+            ConfigureController(enemy.GetComponent<CharacterController>());
+            enemy.GetComponent<PracticeTarget>().IdleColor = new Color(0.55f, 0.18f, 0.62f);
+            behavior.Player = player;
+            behavior.Telegraph = warning.transform;
+        }
+
+        private static PlayerHealth CreatePlayerAndCamera(InputActionAsset actions)
         {
             GameObject player = new GameObject("Player");
             player.transform.position = new Vector3(0f, 0.04f, 0f);
             CharacterMotor motor = player.AddComponent<CharacterMotor>();
             player.AddComponent<GroundAttack>();
             TargetLock targetLock = player.AddComponent<TargetLock>();
+            PlayerHealth health = player.AddComponent<PlayerHealth>();
             LocomotionInput input = player.GetComponent<LocomotionInput>();
             input.Actions = actions;
 
-            CharacterController controller = player.GetComponent<CharacterController>();
-            controller.height = 2f;
-            controller.radius = 0.45f;
-            controller.center = Vector3.up;
-            controller.skinWidth = 0.045f;
-            controller.stepOffset = 0.3f;
-            controller.slopeLimit = 45f;
-            controller.minMoveDistance = 0f;
+            ConfigureController(player.GetComponent<CharacterController>());
 
             GameObject capsule = CreatePrimitive("Capsule visual", PrimitiveType.Capsule, player.transform);
             capsule.transform.localPosition = Vector3.up;
@@ -133,6 +155,18 @@ namespace ActionRpg.Editor
             orbit.Lock = targetLock;
             orbit.SnapToTarget();
             motor.MovementCamera = cameraObject.transform;
+            return health;
+        }
+
+        private static void ConfigureController(CharacterController controller)
+        {
+            controller.height = 2f;
+            controller.radius = 0.45f;
+            controller.center = Vector3.up;
+            controller.skinWidth = 0.045f;
+            controller.stepOffset = 0.3f;
+            controller.slopeLimit = 45f;
+            controller.minMoveDistance = 0f;
         }
 
         private static void CreateLight()
@@ -150,6 +184,13 @@ namespace ActionRpg.Editor
             GameObject box = CreatePrimitive(name, PrimitiveType.Cube, parent);
             box.transform.localPosition = position;
             box.transform.localScale = scale;
+            return box;
+        }
+
+        private static GameObject CreateVisualBox(string name, Transform parent, Vector3 position, Vector3 scale)
+        {
+            GameObject box = CreateBox(name, parent, position, scale);
+            UnityEngine.Object.DestroyImmediate(box.GetComponent<Collider>());
             return box;
         }
 
