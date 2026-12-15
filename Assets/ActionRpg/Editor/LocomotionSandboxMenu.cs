@@ -87,6 +87,12 @@ namespace ActionRpg.Editor
             comboTarget.IdleColor = new Color(0.12f, 0.7f, 0.49f);
             CreateVisualBox("Combo Position", targets, new Vector3(-4.5f, 0.01f, -4f),
                 new Vector3(0.7f, 0.02f, 0.45f));
+
+            PracticeTarget airTarget = CreatePracticeTarget("Air Combo Target", targets, new Vector3(-5.8f, 2.25f, -10f));
+            airTarget.MaxHealth = 8;
+            airTarget.IdleColor = new Color(0.8f, 0.45f, 0.18f);
+            CreateVisualBox("Air Combo Position", targets, new Vector3(-5.8f, 0.01f, -8.2f),
+                new Vector3(0.7f, 0.02f, 0.45f));
         }
 
         private static PracticeTarget CreatePracticeTarget(string name, Transform parent, Vector3 position)

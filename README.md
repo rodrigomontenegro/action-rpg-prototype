@@ -32,3 +32,7 @@ Dos golpes rápidos y un remate, con una pulsación de enlace en reserva. [Check
 ## Milestone 08 · Reacciones al daño e interrupciones
 
 El daño interrumpe las acciones del jugador y un remate a tiempo cancela el ataque anunciado del enemigo. [Checklist en Unity y parámetros](Docs/CombatInterruptionsSandbox.md).
+
+## Milestone 09 · Combo aéreo básico
+
+Dos golpes en el aire, con enlace, cancelación al aterrizar y un blanco elevado de práctica. [Checklist en Unity y parámetros](Docs/AirComboSandbox.md).
