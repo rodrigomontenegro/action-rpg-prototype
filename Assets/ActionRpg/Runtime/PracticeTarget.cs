@@ -72,13 +72,13 @@ namespace ActionRpg
 
         public void TakeHit(int damage)
         {
-            TakeHit(damage, interrupts: false);
+            TryTakeHit(damage, interrupts: false);
         }
 
-        internal void TakeHit(int damage, bool interrupts)
+        internal bool TryTakeHit(int damage, bool interrupts)
         {
             if (!isActiveAndEnabled || currentHealth <= 0 || damage <= 0)
-                return;
+                return false;
 
             currentHealth = Mathf.Max(0, currentHealth - damage);
             flashUntil = Time.timeAsDouble + flashDuration;
@@ -95,6 +95,8 @@ namespace ActionRpg
             {
                 Interrupted?.Invoke();
             }
+
+            return true;
         }
 
         private void SetColor(Color color)

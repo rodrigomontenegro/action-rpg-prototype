@@ -59,6 +59,7 @@ namespace ActionRpg
         private GroundGuard guard;
         private PlayerHealth playerHealth;
         private Strike strike;
+        private Strike linkedStrike;
         private Quaternion attackHeading;
         private bool impactPending;
         private bool canLink;
@@ -162,22 +163,14 @@ namespace ActionRpg
                 nextStrikeQueued = true;
 
             if (nextStrikeQueued && now >= linkReadyAt)
-            {
-                Strike nextStrike = strike switch
-                {
-                    Strike.First => Strike.Second,
-                    Strike.AirFirst => Strike.AirSecond,
-                    _ => Strike.Finisher
-                };
-                StartStrike(nextStrike, now);
-            }
+                StartStrike(linkedStrike, now);
         }
 
         private void StartStrike(Strike nextStrike, double now)
         {
             strike = nextStrike;
             attackHeading = GetFacing();
-            canLink = strike is Strike.First or Strike.Second or Strike.AirFirst;
+            canLink = true;
             nextStrikeQueued = false;
             if (IsAirStrike(strike))
                 airComboUsed = true;
@@ -204,7 +197,16 @@ namespace ActionRpg
             float window = Mathf.Min(aerial ? airLinkWindow : linkWindow, strikeRecovery);
             linkClosesAt = now + window;
             linkReadyAt = now + Mathf.Min(aerial ? airLinkDelay : linkDelay, window);
-            ApplyImpact();
+            bool connected = ApplyImpact();
+            linkedStrike = strike switch
+            {
+                Strike.AirFirst => Strike.AirSecond,
+                Strike.First or Strike.Second or Strike.Finisher when !connected => strike,
+                Strike.First => Strike.Second,
+                Strike.Second => Strike.Finisher,
+                _ => Strike.None
+            };
+            canLink &= linkedStrike != Strike.None;
         }
 
         private static bool IsAirStrike(Strike value)
@@ -212,7 +214,7 @@ namespace ActionRpg
             return value is Strike.AirFirst or Strike.AirSecond;
         }
 
-        private void ApplyImpact()
+        private bool ApplyImpact()
         {
             Vector3 center = GetHitCenter(attackHeading);
             Vector3 halfExtents = GetHitSize() * 0.5f;
@@ -227,12 +229,15 @@ namespace ActionRpg
             }
 
             hitTargets.Clear();
+            bool connected = false;
             for (int i = 0; i < count; i++)
             {
                 PracticeTarget target = overlaps[i].GetComponentInParent<PracticeTarget>();
                 if (target != null && hitTargets.Add(target))
-                    target.TakeHit(strikeDamage, interrupts: strike == Strike.Finisher);
+                    connected |= target.TryTakeHit(strikeDamage, interrupts: strike == Strike.Finisher);
             }
+
+            return connected;
         }
 
         private Quaternion GetFacing()

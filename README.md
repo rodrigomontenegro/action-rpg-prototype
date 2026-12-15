@@ -36,3 +36,7 @@ El daño interrumpe las acciones del jugador y un remate a tiempo cancela el ata
 ## Milestone 09 · Combo aéreo básico
 
 Dos golpes en el aire, con enlace, cancelación al aterrizar y un blanco elevado de práctica. [Checklist en Unity y parámetros](Docs/AirComboSandbox.md).
+
+## Milestone 10 · Reintento del golpe terrestre
+
+Al fallar un golpe terrestre, el enlace repite ese paso de la cadena. [Checklist en Unity](Docs/GroundComboWhiffSandbox.md).
