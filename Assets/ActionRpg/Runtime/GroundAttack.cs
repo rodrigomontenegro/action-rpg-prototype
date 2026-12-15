@@ -27,6 +27,17 @@ namespace ActionRpg
         [SerializeField, Min(1)] private int finisherDamage = 2;
         [SerializeField, Min(0f)] private float linkWindow = 0.22f;
         [SerializeField, Min(0f)] private float linkDelay = 0.12f;
+
+        [Header("Air combo")]
+        [SerializeField, Min(0f)] private float airFirstWindup = 0.12f;
+        [SerializeField, Min(0f)] private float airFirstRecovery = 0.25f;
+        [SerializeField, Min(0f)] private float airSecondWindup = 0.16f;
+        [SerializeField, Min(0f)] private float airSecondRecovery = 0.30f;
+        [SerializeField, Min(1)] private int airDamage = 1;
+        [SerializeField, Min(0f)] private float airLinkWindow = 0.20f;
+        [SerializeField, Min(0f)] private float airLinkDelay = 0.08f;
+
+        [Header("Sandbox")]
         [SerializeField] private bool showComboStatus;
 
         private enum Strike
@@ -34,7 +45,9 @@ namespace ActionRpg
             None,
             First,
             Second,
-            Finisher
+            Finisher,
+            AirFirst,
+            AirSecond
         }
 
         private readonly Collider[] overlapBuffer = new Collider[16];
@@ -50,6 +63,7 @@ namespace ActionRpg
         private bool impactPending;
         private bool canLink;
         private bool nextStrikeQueued;
+        private bool airComboUsed;
         private int strikeDamage;
         private float strikeRecovery;
         private double impactAt;
@@ -92,24 +106,43 @@ namespace ActionRpg
 
         private void LateUpdate()
         {
-            if (Time.deltaTime <= 0f || (playerHealth != null && playerHealth.IsStunned))
+            if (Time.deltaTime <= 0f)
                 return;
 
-            // Movement has already run, so a jump on this frame takes precedence over attack startup.
+            if (!controller.enabled)
+            {
+                Interrupt();
+                return;
+            }
+
+            // The motor has already moved. Landing takes precedence over a pending aerial impact.
+            bool grounded = controller.isGrounded;
+            if (grounded)
+            {
+                airComboUsed = false;
+                if (IsAirStrike(strike))
+                {
+                    Interrupt();
+                    return;
+                }
+            }
+
+            if (playerHealth != null && playerHealth.IsStunned)
+                return;
+
             double now = Time.timeAsDouble;
             bool pressed = input.AttackPressedThisFrame();
-            bool canAttack = controller.enabled && controller.isGrounded &&
-                (dodge == null || !dodge.IsBusy) && (guard == null || !guard.IsGuarding);
+            bool canAttack = (dodge == null || !dodge.IsBusy) && (guard == null || !guard.IsGuarding);
 
             if (!IsBusy)
             {
                 strike = Strike.None;
-                if (pressed && canAttack)
-                    StartStrike(Strike.First, now);
+                if (pressed && canAttack && (grounded || !airComboUsed))
+                    StartStrike(grounded ? Strike.First : Strike.AirFirst, now);
                 return;
             }
 
-            if (!canAttack)
+            if (!canAttack || (!grounded && !IsAirStrike(strike)))
             {
                 canLink = false;
                 nextStrikeQueued = false;
@@ -129,20 +162,32 @@ namespace ActionRpg
                 nextStrikeQueued = true;
 
             if (nextStrikeQueued && now >= linkReadyAt)
-                StartStrike(strike == Strike.First ? Strike.Second : Strike.Finisher, now);
+            {
+                Strike nextStrike = strike switch
+                {
+                    Strike.First => Strike.Second,
+                    Strike.AirFirst => Strike.AirSecond,
+                    _ => Strike.Finisher
+                };
+                StartStrike(nextStrike, now);
+            }
         }
 
         private void StartStrike(Strike nextStrike, double now)
         {
             strike = nextStrike;
             attackHeading = GetFacing();
-            canLink = strike != Strike.Finisher;
+            canLink = strike is Strike.First or Strike.Second or Strike.AirFirst;
             nextStrikeQueued = false;
+            if (IsAirStrike(strike))
+                airComboUsed = true;
             float anticipation;
             (anticipation, strikeRecovery, strikeDamage) = strike switch
             {
                 Strike.Second => (secondWindup, secondRecovery, secondDamage),
                 Strike.Finisher => (finisherWindup, finisherRecovery, finisherDamage),
+                Strike.AirFirst => (airFirstWindup, airFirstRecovery, airDamage),
+                Strike.AirSecond => (airSecondWindup, airSecondRecovery, airDamage),
                 _ => (windup, recovery, damage)
             };
             impactAt = now + anticipation;
@@ -155,10 +200,16 @@ namespace ActionRpg
         {
             impactPending = false;
             readyAt = now + strikeRecovery;
-            float window = Mathf.Min(linkWindow, strikeRecovery);
+            bool aerial = IsAirStrike(strike);
+            float window = Mathf.Min(aerial ? airLinkWindow : linkWindow, strikeRecovery);
             linkClosesAt = now + window;
-            linkReadyAt = now + Mathf.Min(linkDelay, window);
+            linkReadyAt = now + Mathf.Min(aerial ? airLinkDelay : linkDelay, window);
             ApplyImpact();
+        }
+
+        private static bool IsAirStrike(Strike value)
+        {
+            return value is Strike.AirFirst or Strike.AirSecond;
         }
 
         private void ApplyImpact()
@@ -229,7 +280,13 @@ namespace ActionRpg
             else if (canLink && Time.timeAsDouble < linkClosesAt)
                 phase = "Enlace abierto";
 
-            GUI.Box(new Rect(16f, 82f, 244f, 30f), $"Golpe {(int)strike}/3 · {phase}");
+            string label = strike switch
+            {
+                Strike.AirFirst => "Aéreo 1/2",
+                Strike.AirSecond => "Aéreo 2/2",
+                _ => $"Golpe {(int)strike}/3"
+            };
+            GUI.Box(new Rect(16f, 82f, 244f, 30f), $"{label} · {phase}");
         }
     }
 }
