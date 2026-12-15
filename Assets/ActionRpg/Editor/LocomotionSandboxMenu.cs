@@ -119,11 +119,17 @@ namespace ActionRpg.Editor
             warningRenderer.receiveShadows = false;
             warning.SetActive(false);
 
+            GameObject stunIndicator = CreateVisualBox("Stun Indicator", enemy.transform, new Vector3(0f, 2.2f, 0f),
+                new Vector3(0.55f, 0.14f, 0.14f));
+            stunIndicator.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            stunIndicator.SetActive(false);
+
             EncounterEnemy behavior = enemy.AddComponent<EncounterEnemy>();
             ConfigureController(enemy.GetComponent<CharacterController>());
             enemy.GetComponent<PracticeTarget>().IdleColor = new Color(0.55f, 0.18f, 0.62f);
             behavior.Player = player;
             behavior.Telegraph = warning.transform;
+            behavior.StunIndicator = stunIndicator;
         }
 
         private static PlayerHealth CreatePlayerAndCamera(InputActionAsset actions)

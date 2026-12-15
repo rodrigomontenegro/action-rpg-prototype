@@ -44,6 +44,7 @@ namespace ActionRpg
         private TargetLock targetLock;
         private GroundDodge dodge;
         private GroundGuard guard;
+        private PlayerHealth playerHealth;
         private Strike strike;
         private Quaternion attackHeading;
         private bool impactPending;
@@ -72,9 +73,15 @@ namespace ActionRpg
             targetLock = GetComponent<TargetLock>();
             dodge = GetComponent<GroundDodge>();
             guard = GetComponent<GroundGuard>();
+            playerHealth = GetComponent<PlayerHealth>();
         }
 
         private void OnEnable()
+        {
+            Interrupt();
+        }
+
+        internal void Interrupt()
         {
             strike = Strike.None;
             impactPending = false;
@@ -85,7 +92,7 @@ namespace ActionRpg
 
         private void LateUpdate()
         {
-            if (Time.deltaTime <= 0f)
+            if (Time.deltaTime <= 0f || (playerHealth != null && playerHealth.IsStunned))
                 return;
 
             // Movement has already run, so a jump on this frame takes precedence over attack startup.
@@ -173,7 +180,7 @@ namespace ActionRpg
             {
                 PracticeTarget target = overlaps[i].GetComponentInParent<PracticeTarget>();
                 if (target != null && hitTargets.Add(target))
-                    target.TakeHit(strikeDamage);
+                    target.TakeHit(strikeDamage, interrupts: strike == Strike.Finisher);
             }
         }
 
